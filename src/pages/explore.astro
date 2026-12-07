@@ -1,0 +1,69 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ExploreGrid from '../components/ExploreGrid';
+import { getCategories, getPaginatedProducts, type CatalogSort } from '../lib/catalog';
+
+const VALID_SORTS = new Set<CatalogSort>([
+  'featured',
+  'newest',
+  'price-asc',
+  'price-desc',
+  'biggest-discount',
+]);
+
+const initialCategory = Astro.url.searchParams.get('category') ?? 'All';
+const initialQuery = Astro.url.searchParams.get('q') ?? '';
+const initialOnSale = Astro.url.searchParams.get('onSale') === 'true';
+const rawSort = Astro.url.searchParams.get('sort') ?? 'featured';
+const initialSort: CatalogSort = VALID_SORTS.has(rawSort as CatalogSort)
+  ? (rawSort as CatalogSort)
+  : 'featured';
+const initialPage = Number(Astro.url.searchParams.get('page') ?? 1);
+
+const [result, categories] = await Promise.all([
+  getPaginatedProducts({
+    page: initialPage,
+    pageSize: 8,
+    category: initialCategory,
+    q: initialQuery,
+    onSale: initialOnSale,
+    sort: initialSort,
+  }),
+  getCategories(),
+]);
+---
+
+<BaseLayout title={initialOnSale ? 'Sale & Promo Drops — VECTR' : 'Explore Sneakers — VECTR'}>
+  <div class="container-vectr py-10 md:py-14">
+    <div class="mb-8 space-y-2">
+      <p class="text-xs font-bold uppercase tracking-widest text-[var(--color-primary)]">
+        {initialOnSale ? 'Markdowns & Offers' : 'Full Lineup'}
+      </p>
+      <h1 class="font-display text-4xl font-black text-[var(--color-ink-strong)] md:text-5xl">
+        {initialOnSale ? 'Sale Sneakers' : 'Explore Sneakers'}
+      </h1>
+      <p class="text-sm text-[var(--color-ink)]">
+        Pick a silhouette, spin it in 3D, and lock your custom Design Code.
+      </p>
+    </div>
+
+    {result.error && (
+      <div class="mb-6 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+        Catalog notice: showing fallback drops ({result.error}).
+      </div>
+    )}
+
+    <ExploreGrid
+      client:load
+      initialItems={result.items}
+      initialPage={result.page}
+      initialTotalPages={result.totalPages}
+      initialTotal={result.total}
+      categories={categories}
+      initialCategory={initialCategory}
+      initialQuery={initialQuery}
+      initialOnSale={initialOnSale}
+      initialSort={initialSort}
+    />
+  </div>
+</BaseLayout>

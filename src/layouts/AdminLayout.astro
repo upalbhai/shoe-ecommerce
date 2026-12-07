@@ -1,0 +1,264 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import '../styles/global.css';
+import '../styles/site.css';
+import AdminCommandPalette, { type CommandNavItem } from '../components/AdminCommandPalette';
+import {
+  canAccessSection,
+  getAdminAlertCounts,
+  requireAdmin,
+  ROLE_LABELS,
+  type AdminSection,
+} from '../lib/admin';
+
+interface Props {
+  title?: string;
+  activeNav: AdminSection;
+}
+
+const { title = 'VECTR Admin Console', activeNav } = Astro.props;
+
+const isSignedIn = Boolean(Astro.locals.user);
+const signinUrl = `/signin?next=${encodeURIComponent(Astro.url.pathname)}`;
+
+const [guard, alerts] = isSignedIn
+  ? await Promise.all([
+      requireAdmin(Astro.locals.user, activeNav),
+      getAdminAlertCounts(),
+    ])
+  : [
+      { ok: false as const, status: 401, error: "Sign in required to access VECTR Admin." },
+      { pendingReturns: 0, newInquiries: 0 },
+    ];
+
+const NAV_GROUPS: {
+  group: string;
+  items: { id: AdminSection; label: string; href: string; badge?: number }[];
+}[] = [
+  {
+    group: 'Core Commerce',
+    items: [
+      { id: 'overview', label: 'Overview', href: '/admin' },
+      {
+        id: 'orders',
+        label: 'Orders & Returns',
+        href: '/admin/orders',
+        badge: alerts.pendingReturns > 0 ? alerts.pendingReturns : undefined,
+      },
+      { id: 'products', label: 'Products', href: '/admin/products' },
+      { id: 'categories', label: 'Categories', href: '/admin/categories' },
+    ],
+  },
+  {
+    group: 'Marketing & Growth',
+    items: [
+      { id: 'banners', label: 'Home Banners', href: '/admin/banners' },
+      { id: 'blogs', label: 'Journal / Blogs', href: '/admin/blogs' },
+      { id: 'drops', label: 'Drops & Alerts', href: '/admin/drops' },
+      { id: 'coupons', label: 'Coupons', href: '/admin/coupons' },
+      { id: 'reviews', label: 'Reviews', href: '/admin/reviews' },
+    ],
+  },
+  {
+    group: 'Customers & Content',
+    items: [
+      { id: 'customers', label: 'Customers', href: '/admin/customers' },
+      {
+        id: 'inquiries',
+        label: 'Inquiries',
+        href: '/admin/inquiries',
+        badge: alerts.newInquiries > 0 ? alerts.newInquiries : undefined,
+      },
+      { id: 'faqs', label: 'FAQs', href: '/admin/faqs' },
+      { id: 'cms', label: 'Policy CMS', href: '/admin/cms' },
+    ],
+  },
+  {
+    group: 'System & Security',
+    items: [
+      { id: 'rbac', label: 'Staff & RBAC', href: '/admin/rbac' },
+      { id: 'settings', label: 'Credentials', href: '/admin/settings' },
+    ],
+  },
+];
+
+const visibleGroups = guard.ok
+  ? NAV_GROUPS.map((g) => ({
+      ...g,
+      items: g.items.filter((i) => canAccessSection(guard.role, i.id)),
+    })).filter((g) => g.items.length > 0)
+  : [];
+
+const flatCommandItems: CommandNavItem[] = visibleGroups.flatMap((g) =>
+  g.items.map((item) => ({
+    id: item.id,
+    label: item.label,
+    href: item.href,
+    group: g.group,
+    badge: item.badge,
+  })),
+);
+
+const activeLabel =
+  NAV_GROUPS.flatMap((g) => g.items).find((i) => i.id === activeNav)?.label ?? 'Dashboard';
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <link rel="icon" type="image/png" href="/images/logo.png" />
+    <ClientRouter />
+  </head>
+  <body class="flex min-h-screen flex-col bg-[#f4f5f7] text-[var(--color-ink)] lg:h-screen lg:overflow-hidden">
+    {!guard.ok ? (
+      <div class="mx-auto max-w-xl px-6 py-20">
+        <div class="rounded-2xl border border-[var(--color-border)] bg-white p-8 shadow-sm">
+          <span class="inline-block rounded-full bg-red-50 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-[var(--color-primary)]">
+            Access Control (RBAC)
+          </span>
+          <h1 class="font-display mt-3 text-2xl font-black text-[var(--color-ink-strong)]">
+            Access restricted for this route
+          </h1>
+          <p class="mt-2 text-sm text-[var(--color-ink)]">{guard.error}</p>
+          {!isSignedIn && (
+            <script is:inline define:vars={{ signinUrl }}>
+              window.location.replace(signinUrl);
+            </script>
+          )}
+          <div class="mt-5 flex flex-wrap gap-3">
+            {!isSignedIn ? (
+              <a href={signinUrl} class="btn-primary px-5 py-2 text-xs">Sign In to Admin →</a>
+            ) : (
+              <a href="/admin" class="btn-dark px-5 py-2 text-xs">Back to Overview</a>
+            )}
+            <a href="/" class="btn-outline px-5 py-2 text-xs">Return to Storefront</a>
+          </div>
+          {guard.error.includes('ADMIN_EMAILS') && (
+            <pre class="mt-5 overflow-x-auto rounded-xl bg-[var(--color-surface)] p-3 font-mono text-xs text-[var(--color-ink-strong)]">
+{`insert into public.app_secrets (key, value)
+values ('ADMIN_EMAILS', '${Astro.locals.user?.email ?? 'you@example.com'}')
+on conflict (key) do update set value = excluded.value;`}
+            </pre>
+          )}
+        </div>
+      </div>
+    ) : (
+      <>
+        <header class="z-30 shrink-0 border-b border-[var(--color-border)] bg-white/95 backdrop-blur-xs">
+          <div class="flex h-15 items-center justify-between gap-4 px-4 sm:px-6">
+            <div class="flex items-center gap-3">
+              <a href="/admin" class="flex items-center gap-2">
+                <img src="/images/logo.png" alt="VECTR logo" class="h-7 w-7 object-contain" />
+                <span class="font-display text-xl font-black text-[var(--color-ink-strong)]">
+                  VECTR<span class="text-[var(--color-primary)]">.</span>
+                </span>
+              </a>
+              <span class="hidden text-neutral-300 sm:inline">/</span>
+              <span class="hidden font-display text-sm font-bold text-[var(--color-ink-strong)] sm:inline">
+                {activeLabel}
+              </span>
+              <span class="rounded-full bg-neutral-900 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white">
+                {ROLE_LABELS[guard.role]}
+              </span>
+            </div>
+
+            <div class="flex items-center gap-2.5 sm:gap-3">
+              {alerts.pendingReturns > 0 && canAccessSection(guard.role, 'orders') && (
+                <a
+                  href="/admin/orders?returnStatus=requested"
+                  class="hidden items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-3 py-1 text-[11px] font-bold text-[var(--color-primary)] transition hover:bg-red-100 md:inline-flex"
+                >
+                  <span class="h-1.5 w-1.5 rounded-full bg-[var(--color-primary)]" />
+                  {alerts.pendingReturns} Return{alerts.pendingReturns > 1 ? 's' : ''} Pending
+                </a>
+              )}
+
+              <AdminCommandPalette
+                client:load
+                navItems={flatCommandItems}
+                pendingReturns={alerts.pendingReturns}
+              />
+
+              <a
+                href="/"
+                class="hidden items-center gap-1 rounded-xl border border-[var(--color-border)] px-3 py-1.5 text-xs font-semibold text-[var(--color-ink-strong)] transition hover:border-[var(--color-ink-strong)] sm:inline-flex"
+              >
+                Storefront ↗
+              </a>
+
+              <form method="POST" action="/api/auth/signout">
+                <button
+                  type="submit"
+                  class="rounded-xl bg-[var(--color-ink-strong)] px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-90"
+                >
+                  Sign Out
+                </button>
+              </form>
+            </div>
+          </div>
+        </header>
+
+        <div class="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
+          <aside class="shrink-0 border-b border-[var(--color-border)] bg-white p-3 lg:w-64 lg:overflow-y-auto lg:border-r lg:border-b-0 lg:px-3.5 lg:py-5">
+            <div class="mb-4 hidden items-center justify-between rounded-xl bg-[var(--color-surface)] px-3 py-2.5 lg:flex">
+              <div class="min-w-0">
+                <p class="truncate text-xs font-bold text-[var(--color-ink-strong)]">
+                  {guard.email}
+                </p>
+                <p class="font-mono text-[10px] uppercase text-[var(--color-muted)]">
+                  {ROLE_LABELS[guard.role]}
+                </p>
+              </div>
+            </div>
+
+            <nav class="flex gap-4 overflow-x-auto lg:block lg:space-y-5">
+              {visibleGroups.map((group) => (
+                <div class="flex shrink-0 items-center gap-1.5 lg:block">
+                  <p class="hidden px-2.5 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-[var(--color-muted)] lg:block">
+                    {group.group}
+                  </p>
+                  <div class="flex gap-1 lg:flex-col lg:gap-0.5">
+                    {group.items.map((item) => {
+                      const active = activeNav === item.id;
+                      return (
+                        <a
+                          href={item.href}
+                          class={`flex shrink-0 items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                            active
+                              ? 'bg-[var(--color-ink-strong)] text-white shadow-xs'
+                              : 'text-[var(--color-ink)] hover:bg-[var(--color-surface)] hover:text-[var(--color-ink-strong)]'
+                          }`}
+                        >
+                          <span>{item.label}</span>
+                          {item.badge !== undefined && (
+                            <span
+                              class={`ml-2 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                                active
+                                  ? 'bg-[var(--color-primary)] text-white'
+                                  : item.id === 'orders'
+                                    ? 'bg-red-100 text-[var(--color-primary)]'
+                                    : 'bg-amber-100 text-amber-900'
+                              }`}
+                            >
+                              {item.badge}
+                            </span>
+                          )}
+                        </a>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </nav>
+          </aside>
+
+          <main class="min-w-0 flex-1 space-y-6 p-4 sm:p-6 lg:overflow-y-auto lg:p-8">
+            <slot />
+          </main>
+        </div>
+      </>
+    )}
+  </body>
+</html>

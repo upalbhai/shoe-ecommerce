@@ -1,0 +1,59 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getAdminSupabase } from '../lib/supabase';
+
+interface FaqItem {
+  id: string;
+  question: string;
+  answer: string;
+}
+
+const FALLBACK_FAQS: FaqItem[] = [
+  {
+    id: 'faq-1',
+    question: 'How do Design Codes work?',
+    answer:
+      'Every 3D colorway generates a deterministic code (e.g. VECTR-TR01-8B1D1D) that locks your exact tint into your bag, saved builds, and order receipt.',
+  },
+  {
+    id: 'faq-2',
+    question: 'Do you support Cash on Delivery (COD)?',
+    answer: 'Yes, both Razorpay Online (UPI/Cards/Netbanking) and Cash on Delivery are available at checkout.',
+  },
+  {
+    id: 'faq-3',
+    question: 'How do I check UK vs US vs EU sizes?',
+    answer: 'Use the UK | US | EU switcher and Size Guide chart directly on any sneaker product page.',
+  },
+];
+
+let faqs: FaqItem[] = FALLBACK_FAQS;
+try {
+  const admin = getAdminSupabase();
+  const { data } = await admin
+    .from('faqs')
+    .select('id, question, answer')
+    .eq('active', true)
+    .order('sort_order', { ascending: true })
+    .order('created_at', { ascending: true });
+  if (Array.isArray(data) && data.length > 0) {
+    faqs = data as FaqItem[];
+  }
+} catch {
+  // Fallback if migration 009 pending
+}
+---
+
+<BaseLayout title="FAQ — VECTR">
+  <div class="container-vectr mx-auto max-w-3xl space-y-6 py-12 text-sm leading-relaxed text-[var(--color-ink)]">
+    <h1 class="font-display text-4xl font-black text-[var(--color-ink-strong)]">Frequently Asked Questions</h1>
+    <div class="space-y-4">
+      {faqs.map((faq) => (
+        <div class="rounded-xl border border-[var(--color-border)] bg-white p-5">
+          <h2 class="font-bold text-[var(--color-ink-strong)]">{faq.question}</h2>
+          <p class="mt-1 text-xs text-[var(--color-muted)]">{faq.answer}</p>
+        </div>
+      ))}
+    </div>
+  </div>
+</BaseLayout>

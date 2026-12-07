@@ -1,0 +1,44 @@
+{
+  "name": "ecommerce_store",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "astro dev --port 4321",
+    "check": "astro check",
+    "build": "astro build",
+    "preview": "astro preview --port 4321",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "postinstall": "node -e \"const fs=require('fs'),p=require('path');if(fs.existsSync('node_modules/tinymce')){fs.mkdirSync('public/tinymce',{recursive:true});for(const e of['tinymce.min.js','icons','models','plugins','skins','themes'])if(fs.existsSync(p.join('node_modules/tinymce',e)))fs.cpSync(p.join('node_modules/tinymce',e),p.join('public/tinymce',e),{recursive:true});}\""
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@astrojs/node": "^11.1.15",
+    "@astrojs/react": "^7.0.1",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tinymce/tinymce-react": "^6.3.1",
+    "@types/three": "^0.187.0",
+    "astro": "^7.3.8",
+    "lucide-react": "^1.88.0",
+    "razorpay": "^2.9.8",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
+    "tailwindcss": "^4.3.5",
+    "three": "^0.187.0",
+    "tinymce": "^8.11.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^6.0.3"
+  }
+}

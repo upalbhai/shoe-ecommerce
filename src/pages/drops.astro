@@ -1,0 +1,117 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import DropCountdown from '../components/DropCountdown';
+import { getAdminSupabase } from '../lib/supabase';
+
+interface DropRow {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string | null;
+  product_slug: string;
+  image_url: string | null;
+  launch_at: string;
+  status: string;
+  vip_early_access: boolean;
+}
+
+const FALLBACK_DROPS: DropRow[] = [
+  {
+    id: 'drop-1',
+    slug: 'vectr-crimson-lab',
+    title: 'VECTR CRIMSON LAB',
+    subtitle: 'Limited 3D-tinted studio edition with numbered heel tab',
+    product_slug: 'kix-trainer',
+    image_url: '/images/kix-trainer.jpg',
+    launch_at: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+    status: 'upcoming',
+    vip_early_access: true,
+  },
+  {
+    id: 'drop-2',
+    slug: 'vectr-stealth-runner',
+    title: 'VECTR STEALTH RUNNER',
+    subtitle: 'Lightweight knit upper engineered for Indian street tempo',
+    product_slug: 'kix-trainer-pro',
+    image_url: '/images/kix-trainer.jpg',
+    launch_at: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+    status: 'upcoming',
+    vip_early_access: false,
+  },
+];
+
+let drops: DropRow[] = FALLBACK_DROPS;
+try {
+  const admin = getAdminSupabase();
+  const { data } = await admin
+    .from('drops')
+    .select('id, slug, title, subtitle, product_slug, image_url, launch_at, status, vip_early_access')
+    .order('launch_at', { ascending: true });
+  if (Array.isArray(data) && data.length > 0) {
+    drops = data as DropRow[];
+  }
+} catch {
+  // Use fallback drops if migration 007 pending
+}
+---
+
+<BaseLayout title="Upcoming Sneaker Drops — VECTR">
+  <div class="container-vectr py-10 md:py-14">
+    <div class="mb-10 space-y-2 border-b border-[var(--color-border)] pb-6">
+      <p class="text-xs font-bold uppercase tracking-widest text-[var(--color-primary)]">
+        Release Calendar
+      </p>
+      <h1 class="font-display text-4xl font-black text-[var(--color-ink-strong)] md:text-5xl">
+        Sneaker Drops
+      </h1>
+      <p class="text-sm text-[var(--color-ink)]">
+        Limited-run silhouettes launching on VECTR 3D Lab. Preview colorways before the clock hits zero.
+      </p>
+    </div>
+
+    <div class="grid gap-8 md:grid-cols-2">
+      {drops.map((drop) => (
+        <article class="overflow-hidden rounded-2xl border border-[var(--color-border)] bg-white">
+          <div class="relative aspect-[16/10] bg-[var(--color-surface)]">
+            <img
+              src={drop.image_url || '/images/kix-trainer.jpg'}
+              alt={drop.title}
+              class="h-full w-full object-cover"
+            />
+            {drop.vip_early_access && (
+              <span class="absolute top-3 left-3 rounded bg-[var(--color-ink-strong)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
+                VIP Early Access
+              </span>
+            )}
+          </div>
+
+          <div class="space-y-4 p-6">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <DropCountdown client:load launchAt={drop.launch_at} />
+              <span class="text-xs font-semibold text-[var(--color-muted)]">
+                {new Date(drop.launch_at).toLocaleDateString('en-IN', {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                })}
+              </span>
+            </div>
+
+            <div>
+              <h2 class="font-display text-2xl font-black text-[var(--color-ink-strong)]">
+                {drop.title}
+              </h2>
+              {drop.subtitle && (
+                <p class="mt-1 text-xs text-[var(--color-muted)]">{drop.subtitle}</p>
+              )}
+            </div>
+
+            <a href={`/products/${drop.product_slug}`} class="btn-primary inline-flex text-xs">
+              Preview in 3D Studio →
+            </a>
+          </div>
+        </article>
+      ))}
+    </div>
+  </div>
+</BaseLayout>

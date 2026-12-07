@@ -1,0 +1,19 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import AdminDashboardClient from '../../components/AdminDashboardClient';
+import { loadAdminTabInitialData } from '../../lib/adminPageData';
+
+const initialData = Astro.locals.user ? await loadAdminTabInitialData('coupons') : null;
+---
+
+<AdminLayout title="Coupons — VECTR Admin" activeNav="coupons">
+  {initialData && (
+    <AdminDashboardClient
+      client:load
+      initialData={initialData}
+      adminEmail={Astro.locals.user?.email ?? ''}
+      initialTab="coupons"
+      routeMode={true}
+    />
+  )}
+</AdminLayout>

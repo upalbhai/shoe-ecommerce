@@ -1,0 +1,19 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import InquiryForm from '../components/InquiryForm';
+
+const defaultEmail = Astro.locals.user?.email ?? null;
+const defaultProductSlug = Astro.url.searchParams.get('product');
+const defaultDesignCode = Astro.url.searchParams.get('code');
+---
+
+<BaseLayout title="Inquire — VECTR 3D Sneaker Lab">
+  <div class="container-vectr py-12">
+    <InquiryForm
+      client:load
+      defaultEmail={defaultEmail}
+      defaultProductSlug={defaultProductSlug}
+      defaultDesignCode={defaultDesignCode}
+    />
+  </div>
+</BaseLayout>

@@ -1,0 +1,163 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ProductCustomizer from '../../components/ProductCustomizer';
+import ProductReviewsClient from '../../components/ProductReviewsClient';
+import RecentlyViewedClient from '../../components/RecentlyViewedClient';
+import WishlistButton from '../../components/WishlistButton';
+import { formatINR, getProductBySlug, getProducts } from '../../lib/catalog';
+
+const { slug } = Astro.params;
+const [product, { products }] = await Promise.all([
+  slug ? getProductBySlug(slug) : Promise.resolve(null),
+  getProducts(),
+]);
+
+if (!product) {
+  return Astro.redirect('/explore');
+}
+
+const sameCategory = products.filter((p) => p.slug !== product.slug && p.category === product.category);
+const others = products.filter((p) => p.slug !== product.slug && p.category !== product.category);
+const suggested = [...sameCategory, ...others].slice(0, 4);
+
+const initialCode = Astro.url.searchParams.get('code');
+const isSignedIn = Boolean(Astro.locals.user);
+const origin = Astro.url.origin;
+---
+
+<BaseLayout title={`${product.name} — 3D Studio | VECTR`} description={product.subtitle}>
+  <script type="application/ld+json" set:html={JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    sku: product.sku,
+    description: product.subtitle,
+    image: `${origin}${product.fallbackImage || '/images/kix-trainer.jpg'}`,
+    brand: { "@type": "Brand", name: "VECTR" },
+    offers: {
+      "@type": "Offer",
+      priceCurrency: "INR",
+      price: Math.round(product.pricePaise / 100),
+      availability: product.inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+    },
+  })} />
+  <div class="container-vectr py-10 md:py-14">
+    <nav class="mb-6 flex items-center gap-2 text-xs text-[var(--color-muted)]">
+      <a href="/" class="hover:text-[var(--color-ink-strong)]">Home</a>
+      <span>/</span>
+      <a href="/explore" class="hover:text-[var(--color-ink-strong)]">Explore</a>
+      <span>/</span>
+      <span class="font-semibold text-[var(--color-ink-strong)]">{product.name}</span>
+    </nav>
+
+    <ProductCustomizer
+      client:load
+      product={product}
+      initialCode={initialCode}
+      isSignedIn={isSignedIn}
+    />
+
+    <ProductReviewsClient
+      client:visible
+      productSlug={product.slug}
+      productName={product.name}
+      isSignedIn={isSignedIn}
+    />
+
+    {/* Suggested Products */}
+    {suggested.length > 0 && (
+      <section class="mt-16 border-t border-[var(--color-border)] pt-12">
+        <div class="mb-7 flex items-baseline justify-between">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-widest text-[var(--color-primary)]">
+              Complete Your Rotation
+            </p>
+            <h2 class="font-display mt-1 text-3xl font-black text-[var(--color-ink-strong)]">
+              Suggested Pairs
+            </h2>
+          </div>
+          <a href="/explore" class="link-underline text-xs font-semibold uppercase tracking-wider text-[var(--color-ink-strong)]">
+            View Catalog →
+          </a>
+        </div>
+
+        <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {suggested.map((item) => {
+            const discount = item.discountPercent ?? 0;
+            return (
+              <div class="vectr-card group flex flex-col rounded-2xl border border-[var(--color-border)] bg-white p-3">
+                <div class="relative aspect-square overflow-hidden rounded-xl bg-[var(--color-surface)]">
+                  <a href={`/products/${item.slug}`} class="block h-full w-full">
+                    <img
+                      src={item.fallbackImage || '/images/kix-trainer.jpg'}
+                      alt={item.name}
+                      loading="lazy"
+                      class="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                    />
+                  </a>
+                  <div class="pointer-events-none absolute top-3 left-3 flex flex-wrap gap-1.5">
+                    <span class="rounded-md border border-black/5 bg-white/95 px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider text-[var(--color-ink-strong)] shadow-xs">
+                      3D STUDIO
+                    </span>
+                    {item.badge && (
+                      <span
+                        class={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider shadow-xs ${
+                          item.badge === 'Sale'
+                            ? 'bg-[var(--color-primary)] text-white'
+                            : item.badge === 'Exclusive'
+                              ? 'bg-[var(--color-ink-strong)] text-white'
+                              : 'bg-neutral-900/85 text-white'
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                  </div>
+                  <div class="absolute top-3 right-3">
+                    <WishlistButton client:load productSlug={item.slug} productName={item.name} />
+                  </div>
+                  <div class="pointer-events-none absolute inset-x-3 bottom-3 flex translate-y-2 items-center justify-between rounded-lg bg-white/95 px-3 py-2 opacity-0 shadow-md transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-[var(--color-ink-strong)]">
+                      Customize in 3D
+                    </span>
+                    <span class="text-xs font-bold text-[var(--color-primary)]">→</span>
+                  </div>
+                </div>
+
+                <a href={`/products/${item.slug}`} class="mt-3.5 flex flex-1 flex-col justify-between space-y-2 px-1 pb-1">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 class="font-display text-lg font-black leading-tight text-[var(--color-ink-strong)] group-hover:text-[var(--color-primary)]">
+                        {item.name}
+                      </h3>
+                      <p class="mt-0.5 text-xs text-[var(--color-muted)]">{item.category}</p>
+                    </div>
+                    <div class="flex flex-col items-end">
+                      <span class="text-sm font-bold text-[var(--color-ink-strong)]">
+                        {formatINR(item.pricePaise)}
+                      </span>
+                      {item.compareAtPricePaise && item.compareAtPricePaise > item.pricePaise && (
+                        <span class="text-[11px] text-[var(--color-muted)] line-through">
+                          {formatINR(item.compareAtPricePaise)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {discount > 0 && (
+                    <div class="pt-0.5">
+                      <span class="inline-block rounded-md bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-primary)]">
+                        {discount}% OFF
+                      </span>
+                    </div>
+                  )}
+                </a>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    )}
+
+    <RecentlyViewedClient client:visible currentSlug={product.slug} />
+  </div>
+</BaseLayout>

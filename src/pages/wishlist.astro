@@ -1,0 +1,48 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import WishlistPageClient from '../components/WishlistPageClient';
+import type { Product } from '../data/mock';
+import { getProductsBySlugs } from '../lib/catalog';
+import { getAdminSupabase } from '../lib/supabase';
+
+const user = Astro.locals.user;
+let initialProducts: Product[] = [];
+
+if (user) {
+  try {
+    const admin = getAdminSupabase();
+    const { data } = await admin
+      .from('wishlists')
+      .select('product_slug')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false });
+
+    const slugs = (data ?? []).map((r) => String(r.product_slug));
+    if (slugs.length > 0) {
+      initialProducts = await getProductsBySlugs(slugs);
+    }
+  } catch {
+    initialProducts = [];
+  }
+}
+---
+
+<BaseLayout title="Wishlist — VECTR">
+  <div class="container-vectr py-10 md:py-14">
+    <div class="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-[var(--color-border)] pb-5">
+      <div>
+        <p class="text-xs font-bold uppercase tracking-widest text-[var(--color-primary)]">
+          Saved Lineup
+        </p>
+        <h1 class="font-display mt-1 text-4xl font-black text-[var(--color-ink-strong)] md:text-5xl">
+          Your Wishlist
+        </h1>
+      </div>
+      <a href="/explore?onSale=true" class="btn-outline text-xs">
+        Browse Sale Drops
+      </a>
+    </div>
+
+    <WishlistPageClient client:load userEmail={user?.email ?? null} initialProducts={initialProducts} />
+  </div>
+</BaseLayout>

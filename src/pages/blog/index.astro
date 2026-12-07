@@ -1,0 +1,135 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getPublishedBlogs } from '../../lib/blogs';
+
+const activeTag = Astro.url.searchParams.get('tag')?.trim() || undefined;
+const [allBlogs, posts] = await Promise.all([
+  getPublishedBlogs(),
+  getPublishedBlogs(activeTag),
+]);
+
+const allTags = Array.from(new Set(allBlogs.flatMap((b) => b.tags))).slice(0, 10);
+const leadPost = !activeTag ? posts[0] : null;
+const gridPosts = leadPost ? posts.slice(1) : posts;
+---
+
+<BaseLayout
+  title="VECTR Journal — Sneaker Culture, 3D Design & Fit Guides"
+  description="Stories from the VECTR 3D Sneaker Lab: sizing guides, material care, and custom colorway engineering."
+>
+  <div class="container-vectr py-10 md:py-14">
+    <div class="mb-10 flex flex-col justify-between gap-4 border-b border-[var(--color-border)] pb-6 md:flex-row md:items-end">
+      <div>
+        <p class="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--color-primary)]">
+          VECTR Journal
+        </p>
+        <h1 class="font-display mt-1 text-4xl font-black text-[var(--color-ink-strong)] sm:text-5xl">
+          Stories from the 3D Lab
+        </h1>
+      </div>
+
+      {allTags.length > 0 && (
+        <div class="flex flex-wrap gap-2">
+          <a
+            href="/blog"
+            class={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+              !activeTag
+                ? 'bg-[var(--color-ink-strong)] text-white'
+                : 'border border-[var(--color-border)] bg-white text-[var(--color-ink)] hover:border-[var(--color-ink-strong)]'
+            }`}
+          >
+            All
+          </a>
+          {allTags.map((tag) => (
+            <a
+              href={`/blog?tag=${encodeURIComponent(tag)}`}
+              class={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                activeTag?.toLowerCase() === tag.toLowerCase()
+                  ? 'bg-[var(--color-ink-strong)] text-white'
+                  : 'border border-[var(--color-border)] bg-white text-[var(--color-ink)] hover:border-[var(--color-ink-strong)]'
+              }`}
+            >
+              {tag}
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+
+    {leadPost && (
+      <a
+        href={`/blog/${leadPost.slug}`}
+        class="vectr-card group mb-12 grid items-center gap-8 overflow-hidden rounded-3xl border border-[var(--color-border)] bg-white p-4 sm:p-6 lg:grid-cols-12"
+      >
+        <div class="aspect-[16/10] overflow-hidden rounded-2xl bg-[var(--color-surface)] lg:col-span-7">
+          <img
+            src={leadPost.coverImage || '/images/kix-trainer.jpg'}
+            alt={leadPost.title}
+            class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+        </div>
+        <div class="space-y-3 lg:col-span-5">
+          <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
+            <span>Featured</span>
+            <span>·</span>
+            <span>{leadPost.readingTime} min read</span>
+          </div>
+          <h2 class="font-display text-3xl font-black leading-tight text-[var(--color-ink-strong)] group-hover:text-[var(--color-primary)]">
+            {leadPost.title}
+          </h2>
+          {leadPost.excerpt && (
+            <p class="text-sm leading-relaxed text-[var(--color-ink)]">{leadPost.excerpt}</p>
+          )}
+          <div class="flex items-center justify-between pt-2 text-xs text-[var(--color-muted)]">
+            <span>{leadPost.authorName}</span>
+            <span class="font-semibold text-[var(--color-ink-strong)]">Read Article →</span>
+          </div>
+        </div>
+      </a>
+    )}
+
+    {gridPosts.length === 0 && !leadPost ? (
+      <div class="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-12 text-center">
+        <p class="font-display text-2xl font-black text-[var(--color-ink-strong)]">No articles found.</p>
+        <a href="/blog" class="btn-dark mt-4 text-xs">View All Articles</a>
+      </div>
+    ) : (
+      <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {gridPosts.map((post) => (
+          <a
+            href={`/blog/${post.slug}`}
+            class="vectr-card group flex flex-col overflow-hidden rounded-2xl border border-[var(--color-border)] bg-white p-3"
+          >
+            <div class="aspect-[16/10] overflow-hidden rounded-xl bg-[var(--color-surface)]">
+              <img
+                src={post.coverImage || '/images/kix-trainer.jpg'}
+                alt={post.title}
+                loading="lazy"
+                class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+              />
+            </div>
+            <div class="flex flex-1 flex-col justify-between space-y-3 p-2 pt-4">
+              <div class="space-y-1.5">
+                <div class="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
+                  <span>{post.tags[0] || 'Journal'}</span>
+                  <span class="text-[var(--color-muted)]">·</span>
+                  <span class="text-[var(--color-muted)]">{post.readingTime} min read</span>
+                </div>
+                <h3 class="font-display text-xl font-black leading-snug text-[var(--color-ink-strong)] group-hover:text-[var(--color-primary)]">
+                  {post.title}
+                </h3>
+                {post.excerpt && (
+                  <p class="line-clamp-2 text-xs text-[var(--color-muted)]">{post.excerpt}</p>
+                )}
+              </div>
+              <div class="flex items-center justify-between border-t border-[var(--color-border)] pt-3 text-[11px] text-[var(--color-muted)]">
+                <span>{post.authorName}</span>
+                <span class="font-semibold text-[var(--color-ink-strong)]">Read →</span>
+              </div>
+            </div>
+          </a>
+        ))}
+      </div>
+    )}
+  </div>
+</BaseLayout>

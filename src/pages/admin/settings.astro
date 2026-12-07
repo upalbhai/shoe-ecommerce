@@ -1,0 +1,23 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import AdminDashboardClient from '../../components/AdminDashboardClient';
+import AdminStaffAuditPanel from '../../components/AdminStaffAuditPanel';
+import { loadAdminTabInitialData } from '../../lib/adminPageData';
+
+const initialData = Astro.locals.user ? await loadAdminTabInitialData('settings') : null;
+---
+
+<AdminLayout title="Credentials & Staff — VECTR Admin" activeNav="settings">
+  {initialData && (
+    <>
+      <AdminDashboardClient
+        client:load
+        initialData={initialData}
+        adminEmail={Astro.locals.user?.email ?? ''}
+        initialTab="settings"
+        routeMode={true}
+      />
+      <AdminStaffAuditPanel client:visible />
+    </>
+  )}
+</AdminLayout>

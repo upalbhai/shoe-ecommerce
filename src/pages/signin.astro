@@ -1,0 +1,16 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import AuthForm from '../components/AuthForm';
+
+if (Astro.locals.user) {
+  return Astro.redirect('/account');
+}
+
+const nextUrl = Astro.url.searchParams.get('next') || '/account';
+---
+
+<BaseLayout title="Sign In — VECTR">
+  <div class="container-vectr py-14">
+    <AuthForm client:load mode="signin" nextUrl={nextUrl} />
+  </div>
+</BaseLayout>

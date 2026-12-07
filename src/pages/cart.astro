@@ -1,0 +1,45 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CartPageClient from '../components/CartPageClient';
+import type { AddressRecord } from '../lib/orders';
+import { getServerSupabase } from '../lib/supabase';
+
+const user = Astro.locals.user;
+let initialAddresses: AddressRecord[] = [];
+
+if (user) {
+  try {
+    const supabase = getServerSupabase(Astro.request, Astro.cookies);
+    const { data } = await supabase
+      .from('addresses')
+      .select('id, label, full_name, phone, line1, line2, city, state, pincode, is_default')
+      .eq('user_id', user.id)
+      .order('is_default', { ascending: false })
+      .order('created_at', { ascending: false });
+
+    initialAddresses = (data as AddressRecord[]) ?? [];
+  } catch {
+    initialAddresses = [];
+  }
+}
+---
+
+<BaseLayout title="Bag & Checkout — VECTR">
+  <div class="container-vectr py-10 md:py-14">
+    <div class="mb-8">
+      <p class="text-xs font-bold uppercase tracking-widest text-[var(--color-primary)]">
+        Checkout
+      </p>
+      <h1 class="font-display mt-1 text-4xl font-black text-[var(--color-ink-strong)]">
+        Your Bag &amp; Dispatch
+      </h1>
+    </div>
+
+    <CartPageClient
+      client:load
+      userEmail={user?.email ?? null}
+      isSignedIn={Boolean(user)}
+      initialAddresses={initialAddresses}
+    />
+  </div>
+</BaseLayout>

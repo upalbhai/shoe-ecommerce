@@ -1,0 +1,140 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import '../styles/global.css';
+import '../styles/site.css';
+import Navbar from '../components/Navbar';
+import NewsletterForm from '../components/NewsletterForm';
+import { isAdminEmail } from '../lib/admin';
+import { getCategories } from '../lib/catalog';
+import { getAdminSupabase } from '../lib/supabase';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title = 'VECTR — 3D Custom Sneaker Lab',
+  description = 'Spin every shoe in 3D, customize your colorway, lock your design code, and buy with Razorpay.',
+} = Astro.props;
+
+const userEmail = Astro.locals.user?.email ?? null;
+const [isAdmin, categories, promoCodes] = await Promise.all([
+  userEmail ? isAdminEmail(userEmail) : Promise.resolve(false),
+  getCategories(),
+  (async () => {
+    try {
+      const admin = getAdminSupabase();
+      const { data } = await admin
+        .from('coupons')
+        .select('code')
+        .eq('active', true)
+        .limit(2);
+      return Array.isArray(data) ? data.map((c) => String(c.code)).filter(Boolean) : [];
+    } catch {
+      return [];
+    }
+  })(),
+]);
+
+const announcements = [
+  promoCodes.length > 0
+    ? `FREE PAN-INDIA DISPATCH ABOVE ₹4,999 · USE CODE ${promoCodes.join(" OR ")}`
+    : "FREE PAN-INDIA DISPATCH ABOVE ₹4,999 · USE CODE VECTR10",
+  "360° REAL-TIME 3D LAB · LOCK YOUR CUSTOM COLORWAY",
+  "14-DAY EASY SIZE EXCHANGES · INSTANT RAZORPAY CHECKOUT",
+];
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content={description} />
+    <title>{title}</title>
+    <link rel="icon" type="image/png" href="/images/logo.png" />
+    <ClientRouter />
+  </head>
+  <body class="flex min-h-screen flex-col">
+    <!-- Global Top Navigation Loader -->
+    <div
+      id="vectr-nav-loader"
+      transition:persist
+      class="pointer-events-none fixed top-0 left-0 z-[100] h-[3px] w-0 bg-[var(--color-primary)] opacity-0 transition-all duration-200"
+    ></div>
+
+    <Navbar client:load userEmail={userEmail} isAdmin={isAdmin} categories={categories} announcements={announcements} />
+
+    <main class="flex-1">
+      <slot />
+    </main>
+
+    <footer class="mt-20 border-t border-[var(--color-border)] bg-[var(--color-surface)] py-10">
+      <div class="container-vectr flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
+        <div class="flex items-center gap-3">
+          <img src="/images/logo.png" alt="VECTR logo" class="h-8 w-8 rounded object-contain" />
+          <div>
+            <span class="font-display text-2xl font-black text-[var(--color-ink-strong)]">
+              VECTR<span class="text-[var(--color-primary)]">.</span>
+            </span>
+            <p class="mt-0.5 text-xs text-[var(--color-muted)]">
+              3D Sneaker Lab · Custom Design Codes · Built with Astro, Supabase &amp; Razorpay.
+            </p>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-5 text-xs text-[var(--color-muted)]">
+          <a href="/explore" class="hover:text-[var(--color-ink-strong)]">Explore</a>
+          <a href="/explore?onSale=true" class="hover:text-[var(--color-primary)]">Sale</a>
+          <a href="/wishlist" class="hover:text-[var(--color-ink-strong)]">Wishlist</a>
+          <a href="/products/kix-trainer" class="hover:text-[var(--color-ink-strong)]">3D Studio</a>
+          <a href="/inquire" class="hover:text-[var(--color-ink-strong)]">Inquire</a>
+          <a href="/cart" class="hover:text-[var(--color-ink-strong)]">Bag</a>
+          <a href="/drops" class="hover:text-[var(--color-ink-strong)]">Drops</a>
+          <a href="/blog" class="hover:text-[var(--color-ink-strong)]">Journal</a>
+          <a href="/compare" class="hover:text-[var(--color-ink-strong)]">Compare</a>
+          <a href="/faq" class="hover:text-[var(--color-ink-strong)]">FAQ</a>
+          <a href="/policies/shipping" class="hover:text-[var(--color-ink-strong)]">Shipping</a>
+          <a href="/policies/returns" class="hover:text-[var(--color-ink-strong)]">Returns</a>
+          <a href="/policies/privacy" class="hover:text-[var(--color-ink-strong)]">Privacy</a>
+          <a href="/policies/terms" class="hover:text-[var(--color-ink-strong)]">Terms</a>
+          <span>3D Assets: CC-BY</span>
+        </div>
+        <div>
+          <NewsletterForm client:visible />
+        </div>
+      </div>
+    </footer>
+
+    <script is:inline>
+      (function () {
+        let timer = null;
+        function getBar() {
+          return document.getElementById('vectr-nav-loader');
+        }
+        function startLoader() {
+          const bar = getBar();
+          if (!bar) return;
+          clearTimeout(timer);
+          bar.style.opacity = '1';
+          bar.style.width = '30%';
+          timer = setTimeout(() => { bar.style.width = '78%'; }, 90);
+        }
+        function stopLoader() {
+          const bar = getBar();
+          if (!bar) return;
+          clearTimeout(timer);
+          bar.style.width = '100%';
+          setTimeout(() => {
+            bar.style.opacity = '0';
+            bar.style.width = '0%';
+          }, 120);
+        }
+
+        document.addEventListener('astro:before-preparation', startLoader);
+        document.addEventListener('astro:after-swap', stopLoader);
+        document.addEventListener('astro:page-load', stopLoader);
+        window.addEventListener('pageshow', stopLoader);
+      })();
+    </script>
+  </body>
+</html>

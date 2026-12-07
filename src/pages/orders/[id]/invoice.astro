@@ -1,0 +1,245 @@
+---
+import '../../../styles/global.css';
+import '../../../styles/site.css';
+import { formatINR } from '../../../lib/catalog';
+import type { AddressSnapshot } from '../../../lib/orders';
+import { computeIncludedGstPaise } from '../../../lib/pricing';
+import { getAdminSupabase } from '../../../lib/supabase';
+
+const { id } = Astro.params;
+
+interface OrderItem {
+  productName: string;
+  sku?: string;
+  size: string;
+  designCode: string;
+  quantity: number;
+  pricePaise: number;
+}
+
+interface InvoiceOrder {
+  id: string;
+  razorpay_order_id: string;
+  razorpay_payment_id: string | null;
+  status: string;
+  subtotal_paise?: number | null;
+  discount_paise?: number | null;
+  shipping_paise?: number | null;
+  gst_paise?: number | null;
+  coupon_code?: string | null;
+  amount_paise: number;
+  customer_email: string | null;
+  shipping_address?: AddressSnapshot | null;
+  billing_address?: AddressSnapshot | null;
+  payment_method?: string | null;
+  invoice_number?: string | null;
+  items: OrderItem[];
+  created_at: string;
+}
+
+let order: InvoiceOrder | null = null;
+if (id) {
+  try {
+    const admin = getAdminSupabase();
+    let res = await admin
+      .from('orders')
+      .select(
+        'id, razorpay_order_id, razorpay_payment_id, status, subtotal_paise, discount_paise, shipping_paise, gst_paise, coupon_code, amount_paise, customer_email, shipping_address, billing_address, payment_method, invoice_number, items, created_at',
+      )
+      .eq('id', id)
+      .single();
+
+    if (res.error?.message?.includes('column')) {
+      res = (await admin
+        .from('orders')
+        .select('id, razorpay_order_id, razorpay_payment_id, status, amount_paise, customer_email, items, created_at')
+        .eq('id', id)
+        .single()) as typeof res;
+    }
+    if (res.data) order = res.data as InvoiceOrder;
+  } catch {
+    order = null;
+  }
+}
+
+const subtotalPaise =
+  order?.subtotal_paise ??
+  (order?.items ?? []).reduce((sum, i) => sum + i.pricePaise * i.quantity, 0);
+const discountPaise = order?.discount_paise ?? 0;
+const shippingPaise = order?.shipping_paise ?? 0;
+const gstPaise = order?.gst_paise || (order ? computeIncludedGstPaise(order.amount_paise) : 0);
+const taxableValuePaise = order ? Math.max(0, order.amount_paise - gstPaise) : 0;
+const billTo = order?.billing_address ?? order?.shipping_address;
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tax Invoice {order?.invoice_number || order?.razorpay_order_id || ''} — VECTR</title>
+    <link rel="icon" type="image/png" href="/images/logo.png" />
+    <style>
+      @media print {
+        .no-print { display: none !important; }
+        body { background: #fff !important; }
+      }
+    </style>
+  </head>
+  <body class="bg-neutral-100 py-8 text-[var(--color-ink-strong)]">
+    <div class="mx-auto max-w-3xl px-4">
+      <div class="no-print mb-4 flex items-center justify-between">
+        <a href={order ? `/orders/${order.id}` : '/explore'} class="btn-outline bg-white px-4 py-2 text-xs">
+          ← Back to Order
+        </a>
+        {order && (
+          <button type="button" onclick="window.print()" class="btn-primary px-5 py-2 text-xs">
+            Print / Save PDF Invoice
+          </button>
+        )}
+      </div>
+
+      {!order ? (
+        <div class="rounded-xl bg-white p-10 text-center">
+          <h1 class="font-display text-2xl font-black">Invoice Not Found</h1>
+        </div>
+      ) : (
+        <article class="rounded-xl border border-[var(--color-border)] bg-white p-8 sm:p-10">
+          <header class="flex flex-wrap items-start justify-between gap-6 border-b border-[var(--color-border)] pb-6">
+            <div class="flex items-center gap-3">
+              <img src="/images/logo.png" alt="VECTR logo" class="h-10 w-10 object-contain" />
+              <div>
+                <h1 class="font-display text-3xl font-black">
+                  VECTR<span class="text-[var(--color-primary)]">.</span>
+                </h1>
+                <p class="text-xs text-[var(--color-muted)]">
+                  VECTR Footwear Studio India Pvt. Ltd. · Mumbai, MH
+                </p>
+                <p class="font-mono text-[11px] text-[var(--color-muted)]">
+                  HSN Footwear: 6404 · Retail Tax Invoice
+                </p>
+              </div>
+            </div>
+
+            <div class="text-left sm:text-right text-xs">
+              <p class="font-bold uppercase tracking-wider text-[var(--color-primary)]">
+                Tax Invoice
+              </p>
+              <p class="mt-1 font-mono font-bold">
+                {order.invoice_number || order.razorpay_order_id}
+              </p>
+              <p class="mt-0.5 text-[var(--color-muted)]">
+                Date:{' '}
+                {new Date(order.created_at).toLocaleDateString('en-IN', {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                })}
+              </p>
+              <p class="text-[var(--color-muted)]">
+                Payment: {order.payment_method === 'cod' ? 'Cash on Delivery' : 'Razorpay'}
+                {order.razorpay_payment_id ? ` (${order.razorpay_payment_id})` : ''}
+              </p>
+            </div>
+          </header>
+
+          <section class="mt-6 grid gap-6 border-b border-[var(--color-border)] pb-6 text-xs sm:grid-cols-2">
+            <div>
+              <p class="font-bold uppercase tracking-wider text-[var(--color-muted)]">Bill To</p>
+              <p class="mt-1 font-bold">{billTo?.fullName || order.customer_email || 'Customer'}</p>
+              {billTo && (
+                <>
+                  <p>{billTo.line1}{billTo.line2 ? `, ${billTo.line2}` : ''}</p>
+                  <p>{billTo.city}, {billTo.state} — {billTo.pincode}</p>
+                  <p class="font-mono">+91 {billTo.phone}</p>
+                </>
+              )}
+              {order.customer_email && <p>{order.customer_email}</p>}
+            </div>
+
+            <div>
+              <p class="font-bold uppercase tracking-wider text-[var(--color-muted)]">Ship To</p>
+              {order.shipping_address ? (
+                <>
+                  <p class="mt-1 font-bold">{order.shipping_address.fullName}</p>
+                  <p>
+                    {order.shipping_address.line1}
+                    {order.shipping_address.line2 ? `, ${order.shipping_address.line2}` : ''}
+                  </p>
+                  <p>
+                    {order.shipping_address.city}, {order.shipping_address.state} — {order.shipping_address.pincode}
+                  </p>
+                  <p class="font-mono">+91 {order.shipping_address.phone}</p>
+                </>
+              ) : (
+                <p class="mt-1 text-[var(--color-muted)]">Digital Studio Dispatch</p>
+              )}
+            </div>
+          </section>
+
+          <table class="mt-6 w-full border-collapse text-left text-xs">
+            <thead>
+              <tr class="border-b border-[var(--color-border)] text-[var(--color-muted)] uppercase">
+                <th class="py-2.5">Sneaker &amp; Custom Design</th>
+                <th class="py-2.5">HSN</th>
+                <th class="py-2.5 text-center">Qty</th>
+                <th class="py-2.5 text-right">Rate</th>
+                <th class="py-2.5 text-right">Amount</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--color-border)]">
+              {order.items.map((item) => (
+                <tr>
+                  <td class="py-3">
+                    <p class="font-bold">{item.productName} ({item.size})</p>
+                    <p class="font-mono text-[11px] text-[var(--color-muted)]">
+                      {item.sku ? `${item.sku} · ` : ''}Code: {item.designCode}
+                    </p>
+                  </td>
+                  <td class="py-3 font-mono">6404</td>
+                  <td class="py-3 text-center">{item.quantity}</td>
+                  <td class="py-3 text-right">{formatINR(item.pricePaise)}</td>
+                  <td class="py-3 text-right font-bold">{formatINR(item.pricePaise * item.quantity)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <section class="mt-6 flex justify-end">
+            <div class="w-full max-w-xs space-y-1.5 text-xs">
+              <div class="flex justify-between">
+                <span class="text-[var(--color-muted)]">Items Subtotal</span>
+                <span>{formatINR(subtotalPaise)}</span>
+              </div>
+              {discountPaise > 0 && (
+                <div class="flex justify-between text-emerald-700">
+                  <span>Promo ({order.coupon_code})</span>
+                  <span>-{formatINR(discountPaise)}</span>
+                </div>
+              )}
+              <div class="flex justify-between">
+                <span class="text-[var(--color-muted)]">Dispatch Shipping</span>
+                <span>{shippingPaise === 0 ? 'FREE' : formatINR(shippingPaise)}</span>
+              </div>
+              <div class="flex justify-between border-t border-[var(--color-border)] pt-2 text-[var(--color-muted)]">
+                <span>Taxable Value</span>
+                <span>{formatINR(taxableValuePaise)}</span>
+              </div>
+              <div class="flex justify-between text-[var(--color-muted)]">
+                <span>Included GST (12%)</span>
+                <span>{formatINR(gstPaise)}</span>
+              </div>
+              <div class="flex justify-between border-t border-[var(--color-ink-strong)] pt-2 text-base font-black">
+                <span>Grand Total</span>
+                <span>{formatINR(order.amount_paise)}</span>
+              </div>
+            </div>
+          </section>
+
+          <footer class="mt-10 border-t border-[var(--color-border)] pt-4 text-[11px] text-[var(--color-muted)]">
+            This is a system-generated tax invoice for custom footwear manufactured at VECTR 3D Lab.
+          </footer>
+        </article>
+      )}
+    </div>
+  </body>
+</html>

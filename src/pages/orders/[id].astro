@@ -1,0 +1,405 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import OrderActionsClient from '../../components/OrderActionsClient';
+import { formatINR } from '../../lib/catalog';
+import {
+  formatOrderStatusLabel,
+  getTrackingStepIndex,
+  TRACKING_MILESTONES,
+  type AddressSnapshot,
+  type StatusHistoryEntry,
+} from '../../lib/orders';
+import { computeIncludedGstPaise } from '../../lib/pricing';
+import { getAdminSupabase } from '../../lib/supabase';
+
+const { id } = Astro.params;
+
+interface OrderItem {
+  productName: string;
+  productSlug?: string;
+  sku?: string;
+  size: string;
+  designCode: string;
+  colorName: string;
+  colorHex: string;
+  quantity: number;
+  pricePaise: number;
+}
+
+interface OrderRecord {
+  id: string;
+  razorpay_order_id: string;
+  razorpay_payment_id: string | null;
+  status: string;
+  subtotal_paise?: number | null;
+  discount_paise?: number | null;
+  shipping_paise?: number | null;
+  gst_paise?: number | null;
+  coupon_code?: string | null;
+  amount_paise: number;
+  items: OrderItem[];
+  customer_email: string | null;
+  customer_name?: string | null;
+  customer_phone?: string | null;
+  shipping_address?: AddressSnapshot | null;
+  delivery_method?: string | null;
+  delivery_instructions?: string | null;
+  payment_method?: string | null;
+  invoice_number?: string | null;
+  tracking_number?: string | null;
+  courier_name?: string | null;
+  tracking_url?: string | null;
+  estimated_delivery_at?: string | null;
+  cancel_reason?: string | null;
+  return_status?: string | null;
+  return_reason?: string | null;
+  return_resolution?: string | null;
+  refund_id?: string | null;
+  refund_amount_paise?: number | null;
+  refunded_at?: string | null;
+  status_history?: StatusHistoryEntry[] | null;
+  created_at: string;
+}
+
+let order: OrderRecord | null = null;
+let loadError: string | null = null;
+
+if (id) {
+  try {
+    const admin = getAdminSupabase();
+    let res = await admin
+      .from('orders')
+      .select(
+        'id, razorpay_order_id, razorpay_payment_id, status, subtotal_paise, discount_paise, shipping_paise, gst_paise, coupon_code, amount_paise, items, customer_email, customer_name, customer_phone, shipping_address, delivery_method, delivery_instructions, payment_method, invoice_number, tracking_number, courier_name, tracking_url, estimated_delivery_at, cancel_reason, return_status, return_reason, return_resolution, refund_id, refund_amount_paise, refunded_at, status_history, created_at',
+      )
+      .eq('id', id)
+      .single();
+
+    if (res.error?.message?.includes('column')) {
+      res = (await admin
+        .from('orders')
+        .select(
+          'id, razorpay_order_id, razorpay_payment_id, status, subtotal_paise, discount_paise, shipping_paise, coupon_code, amount_paise, items, customer_email, created_at',
+        )
+        .eq('id', id)
+        .single()) as typeof res;
+    }
+
+    if (res.error) loadError = res.error.message;
+    else order = res.data as OrderRecord;
+  } catch (err) {
+    loadError = err instanceof Error ? err.message : 'Unable to load order';
+  }
+}
+
+const subtotalPaise =
+  order?.subtotal_paise ??
+  (order?.items ?? []).reduce((sum, item) => sum + item.pricePaise * item.quantity, 0);
+const discountPaise = order?.discount_paise ?? 0;
+const shippingPaise = order?.shipping_paise ?? 0;
+const gstPaise = order?.gst_paise || (order ? computeIncludedGstPaise(order.amount_paise) : 0);
+const isTerminalAlt = order ? ['cancelled', 'returned', 'refunded'].includes(order.status) : false;
+const activeStepIdx = order ? getTrackingStepIndex(order.status) : 0;
+---
+
+<BaseLayout title="Order Tracking & Receipt — VECTR">
+  <div class="container-vectr py-12">
+    {!order ? (
+      <div class="mx-auto max-w-lg rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center">
+        <h1 class="font-display text-3xl font-black text-[var(--color-ink-strong)]">
+          Order not found
+        </h1>
+        {loadError && <p class="mt-2 text-xs text-[var(--color-muted)]">{loadError}</p>}
+        <a href="/explore" class="btn-dark mt-6 text-xs">Back to Store</a>
+      </div>
+    ) : (
+      <div class="mx-auto max-w-4xl space-y-6">
+        <div class="rounded-xl border border-[var(--color-border)] bg-white p-6 sm:p-8">
+          <div class="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--color-border)] pb-5">
+            <div>
+              <p class="text-xs font-bold uppercase tracking-widest text-[var(--color-primary)]">
+                Status: {formatOrderStatusLabel(order.status)}
+              </p>
+              <h1 class="font-display mt-1 text-3xl font-black text-[var(--color-ink-strong)] sm:text-4xl">
+                {order.status === 'cancelled'
+                  ? 'Order Cancelled'
+                  : order.status === 'delivered'
+                    ? 'Delivered — Enjoy your pair'
+                    : 'Custom Sneaker Order Confirmed'}
+              </h1>
+              <p class="mt-2 text-xs text-[var(--color-muted)]">
+                Ref: <span class="font-mono font-semibold text-[var(--color-ink-strong)]">{order.razorpay_order_id}</span>
+                {order.invoice_number && (
+                  <> · Invoice: <span class="font-mono font-semibold text-[var(--color-ink-strong)]">{order.invoice_number}</span></>
+                )}
+                {order.razorpay_payment_id && (
+                  <> · Payment ID: <span class="font-mono font-semibold text-[var(--color-ink-strong)]">{order.razorpay_payment_id}</span></>
+                )}
+              </p>
+            </div>
+            <div class="text-left sm:text-right text-xs">
+              <p class="text-[var(--color-muted)]">Payment Mode</p>
+              <p class="font-bold uppercase text-[var(--color-ink-strong)]">
+                {order.payment_method === 'cod' ? 'Cash on Delivery' : 'Razorpay Online'}
+              </p>
+              {order.estimated_delivery_at && !isTerminalAlt && (
+                <p class="mt-1 text-emerald-700 font-semibold">
+                  Est. Delivery:{' '}
+                  {new Date(order.estimated_delivery_at).toLocaleDateString('en-IN', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Order Tracking Stepper */}
+          {isTerminalAlt ? (
+            <div class="mt-6 rounded-lg border border-red-200 bg-red-50 p-4 text-xs">
+              <p class="font-bold uppercase text-[var(--color-primary)]">
+                Order {formatOrderStatusLabel(order.status)}
+              </p>
+              {order.cancel_reason && (
+                <p class="mt-1 text-[var(--color-ink)]">Reason: {order.cancel_reason}</p>
+              )}
+            </div>
+          ) : (
+            <div class="mt-6 overflow-x-auto pb-2">
+              <div class="grid min-w-[640px] grid-cols-7 gap-2">
+                {TRACKING_MILESTONES.map((step, idx) => {
+                  const done = idx <= activeStepIdx;
+                  const current = idx === activeStepIdx;
+                  return (
+                    <div class="relative flex flex-col items-center text-center">
+                      <div
+                        class={`flex h-7 w-7 items-center justify-center rounded-full border text-[11px] font-bold ${
+                          current
+                            ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-white'
+                            : done
+                              ? 'border-[var(--color-ink-strong)] bg-[var(--color-ink-strong)] text-white'
+                              : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-muted)]'
+                        }`}
+                      >
+                        {idx + 1}
+                      </div>
+                      <p class={`mt-1.5 text-[11px] font-bold ${done ? 'text-[var(--color-ink-strong)]' : 'text-[var(--color-muted)]'}`}>
+                        {step.label}
+                      </p>
+                      <p class="text-[10px] text-[var(--color-muted)]">{step.description}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Amazon-grade Return & Refund Progress Tracker */}
+          {(order.return_status || order.status === 'refunded' || order.refund_id) && (
+            <div class={`mt-6 rounded-xl border p-5 text-xs ${
+              order.return_status === 'rejected'
+                ? 'border-red-200 bg-red-50'
+                : order.status === 'refunded' || order.return_status === 'completed'
+                  ? 'border-emerald-200 bg-emerald-50/70'
+                  : 'border-amber-200 bg-amber-50/70'
+            }`}>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p class="text-[11px] font-bold uppercase tracking-wider text-[var(--color-ink-strong)]">
+                    {order.return_status === 'rejected'
+                      ? 'Return Request Declined'
+                      : order.status === 'refunded'
+                        ? 'Refund Credited to Original Payment Source'
+                        : `Return ${order.return_resolution === 'exchange' ? 'Exchange' : '& Refund'} Status: ${order.return_status || 'completed'}`}
+                  </p>
+                  {order.return_reason && (
+                    <p class="mt-0.5 text-[var(--color-ink)]">Reason: {order.return_reason}</p>
+                  )}
+                </div>
+                {order.refund_id && (
+                  <div class="rounded-lg border border-emerald-200 bg-white px-3 py-1.5 font-mono text-[11px] text-emerald-900">
+                    Refund ID: <strong>{order.refund_id}</strong> · {formatINR(order.refund_amount_paise ?? order.amount_paise)}
+                  </div>
+                )}
+              </div>
+
+              {order.return_status !== 'rejected' && (
+                <div class="mt-4 grid grid-cols-2 gap-3 border-t border-black/10 pt-4 sm:grid-cols-4">
+                  {[
+                    { key: 'requested', label: '1. Requested', active: true },
+                    {
+                      key: 'approved',
+                      label: '2. Pickup Approved',
+                      active: ['approved', 'completed'].includes(order.return_status || '') || order.status === 'refunded',
+                    },
+                    {
+                      key: 'completed',
+                      label: '3. QC Inspected',
+                      active: order.return_status === 'completed' || order.status === 'refunded',
+                    },
+                    {
+                      key: 'refunded',
+                      label: '4. Refund Initiated',
+                      active: order.status === 'refunded' || Boolean(order.refund_id),
+                    },
+                  ].map((s) => (
+                    <div class={`rounded-lg border px-3 py-2 ${s.active ? 'border-emerald-300 bg-white text-[var(--color-ink-strong)]' : 'border-black/10 bg-black/[0.03] text-[var(--color-muted)]'}`}>
+                      <p class="font-bold">{s.label}</p>
+                      <p class="text-[10px]">{s.active ? 'Completed' : 'Pending'}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {order.refunded_at && (
+                <p class="mt-3 text-[11px] text-emerald-900">
+                  Refund processed on {new Date(order.refunded_at).toLocaleString('en-IN')}. Razorpay credits reflect within 5–7 business days.
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Courier & Shipping Snapshot */}
+          {(order.shipping_address || order.tracking_number || order.courier_name) && (
+            <div class="mt-6 grid gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-xs sm:grid-cols-2">
+              {order.shipping_address && (
+                <div>
+                  <p class="font-bold uppercase tracking-wider text-[var(--color-muted)]">
+                    Shipping Destination ({order.delivery_method === 'express' ? 'Express Air' : 'Standard Dispatch'})
+                  </p>
+                  <p class="mt-1 font-bold text-[var(--color-ink-strong)]">
+                    {order.shipping_address.fullName}
+                  </p>
+                  <p class="text-[var(--color-ink)]">
+                    {order.shipping_address.line1}
+                    {order.shipping_address.line2 ? `, ${order.shipping_address.line2}` : ''}
+                  </p>
+                  <p class="text-[var(--color-ink)]">
+                    {order.shipping_address.city}, {order.shipping_address.state} — {order.shipping_address.pincode}
+                  </p>
+                  <p class="mt-0.5 font-mono text-[11px] text-[var(--color-muted)]">
+                    +91 {order.shipping_address.phone}
+                  </p>
+                  {order.delivery_instructions && (
+                    <p class="mt-1 italic text-[var(--color-muted)]">
+                      Note: "{order.delivery_instructions}"
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div>
+                <p class="font-bold uppercase tracking-wider text-[var(--color-muted)]">
+                  Courier &amp; Shipment Tracking
+                </p>
+                {order.tracking_number || order.courier_name ? (
+                  <div class="mt-1 space-y-1">
+                    {order.courier_name && (
+                      <p class="font-semibold text-[var(--color-ink-strong)]">
+                        Courier: {order.courier_name}
+                      </p>
+                    )}
+                    {order.tracking_number && (
+                      <p class="font-mono font-bold text-[var(--color-ink-strong)]">
+                        AWB / Tracking: {order.tracking_number}
+                      </p>
+                    )}
+                    {order.tracking_url && (
+                      <a
+                        href={order.tracking_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        class="inline-block font-semibold text-[var(--color-primary)] underline"
+                      >
+                        Track Live Package →
+                      </a>
+                    )}
+                  </div>
+                ) : (
+                  <p class="mt-1 text-[var(--color-muted)]">
+                    Courier AWB tracking will appear once your sneakers leave the 3D Studio.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Ordered Items */}
+          <div class="mt-6 divide-y divide-[var(--color-border)] border-t border-b border-[var(--color-border)]">
+            {order.items.map((item) => (
+              <div class="flex items-center justify-between py-4">
+                <div class="flex items-center gap-3">
+                  <span
+                    class="h-7 w-7 rounded-full border border-black/15"
+                    style={`background-color: ${item.colorHex}`}
+                  />
+                  <div>
+                    <p class="font-display text-lg font-bold text-[var(--color-ink-strong)]">
+                      {item.productName} × {item.quantity}
+                    </p>
+                    <p class="text-xs text-[var(--color-muted)]">
+                      Size {item.size} · Design Code:{' '}
+                      <span class="font-mono font-semibold">{item.designCode}</span>
+                    </p>
+                  </div>
+                </div>
+                <span class="text-sm font-bold text-[var(--color-ink-strong)]">
+                  {formatINR(item.pricePaise * item.quantity)}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {/* Itemized Summary */}
+          <div class="mt-6 space-y-2 border-b border-[var(--color-border)] pb-4 text-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-[var(--color-muted)]">Subtotal</span>
+              <span class="font-semibold text-[var(--color-ink-strong)]">{formatINR(subtotalPaise)}</span>
+            </div>
+            {discountPaise > 0 && (
+              <div class="flex items-center justify-between text-emerald-700">
+                <span>Promo Discount {order.coupon_code ? `(${order.coupon_code})` : ''}</span>
+                <span class="font-semibold">-{formatINR(discountPaise)}</span>
+              </div>
+            )}
+            <div class="flex items-center justify-between">
+              <span class="text-[var(--color-muted)]">Dispatch Shipping</span>
+              <span class="font-semibold text-[var(--color-ink-strong)]">
+                {shippingPaise === 0 ? 'FREE' : formatINR(shippingPaise)}
+              </span>
+            </div>
+            <div class="flex items-center justify-between text-xs text-[var(--color-muted)]">
+              <span>Included GST (12% · HSN 6404)</span>
+              <span>{formatINR(gstPaise)}</span>
+            </div>
+          </div>
+
+          <div class="mt-4 flex items-center justify-between">
+            <span class="text-sm font-medium text-[var(--color-muted)]">
+              {order.payment_method === 'cod' ? 'Total Due / COD' : 'Total Paid'}
+            </span>
+            <span class="text-xl font-black text-[var(--color-ink-strong)]">
+              {formatINR(order.amount_paise)}
+            </span>
+          </div>
+
+          <div class="mt-8 space-y-4 border-t border-[var(--color-border)] pt-6">
+            <OrderActionsClient
+              client:load
+              orderId={order.id}
+              orderRef={order.razorpay_order_id}
+              initialStatus={order.status}
+              initialReturnStatus={order.return_status ?? null}
+            />
+
+            <div class="flex flex-wrap gap-3 pt-2">
+              <a href="/explore" class="btn-outline text-xs">Shop More Sneakers</a>
+              <a href="/account" class="btn-outline text-xs">View Account</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+  </div>
+</BaseLayout>

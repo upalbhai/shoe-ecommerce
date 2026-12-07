@@ -1,0 +1,152 @@
+.container-vectr {
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: 1.5rem;
+}
+
+.viewer-stage {
+  background-color: var(--color-surface);
+  border-radius: var(--radius-md);
+  min-height: 460px;
+}
+
+@media (max-width: 640px) {
+  .viewer-stage {
+    min-height: 340px;
+  }
+}
+
+/* Smooth site-wide animations */
+@keyframes vectrFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vectrFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes vectrSlideInRight {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes vectrScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.vectr-reveal {
+  animation: vectrFadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--delay, 0ms);
+}
+
+.vectr-fade-in {
+  animation: vectrFadeIn 0.25s ease-out both;
+}
+
+.vectr-slide-in-right {
+  animation: vectrSlideInRight 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.vectr-scale-in {
+  animation: vectrScaleIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Elevated sneaker card interaction */
+.vectr-card {
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s ease;
+}
+
+.vectr-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 32px -12px rgba(17, 17, 17, 0.12), 0 4px 12px -4px rgba(17, 17, 17, 0.06);
+  border-color: rgba(17, 17, 17, 0.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vectr-reveal,
+  .vectr-fade-in,
+  .vectr-slide-in-right,
+  .vectr-scale-in {
+    animation: none !important;
+  }
+
+  .vectr-card,
+  .vectr-card:hover {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+@keyframes vectrMarquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.vectr-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: vectrMarquee 32s linear infinite;
+}
+
+.vectr-marquee:hover .vectr-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vectr-marquee-track {
+    animation: none !important;
+  }
+}
+
+/* Scroll-triggered editorial reveal */
+.vectr-scroll-reveal {
+  opacity: 0;
+  transform: translateY(22px);
+  transition:
+    opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--delay, 0ms);
+}
+
+.vectr-scroll-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vectr-scroll-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}

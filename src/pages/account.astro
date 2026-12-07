@@ -1,0 +1,326 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import AddressBookClient from '../components/AddressBookClient';
+import SavedDesignsClient, { type SavedDesignItem } from '../components/SavedDesignsClient';
+import { formatINR } from '../lib/catalog';
+import { getMemberReferralCode } from '../lib/loyalty';
+import { formatOrderStatusLabel, type AddressRecord } from '../lib/orders';
+import { getServerSupabase } from '../lib/supabase';
+
+if (!Astro.locals.user) {
+  return Astro.redirect('/signin?next=/account');
+}
+
+interface OrderItem {
+  productName: string;
+  size: string;
+  designCode: string;
+  colorHex: string;
+  quantity: number;
+}
+
+interface OrderRow {
+  id: string;
+  razorpay_order_id: string;
+  status: string;
+  amount_paise: number;
+  items: OrderItem[];
+  created_at: string;
+}
+
+interface InquiryRow {
+  id: string;
+  subject: string;
+  design_code: string | null;
+  status: string;
+  created_at: string;
+}
+
+let designs: SavedDesignItem[] = [];
+let orders: OrderRow[] = [];
+let inquiries: InquiryRow[] = [];
+let addresses: AddressRecord[] = [];
+let wishlistCount = 0;
+let loyaltyPoints = 0;
+const referralCode = getMemberReferralCode(Astro.locals.user.id);
+
+try {
+  const supabase = getServerSupabase(Astro.request, Astro.cookies);
+  const [designsRes, ordersRes, inquiriesRes, addressesRes, wishlistRes, loyaltyRes] = await Promise.all([
+    supabase
+      .from('saved_designs')
+      .select('id, product_slug, product_name, design_code, colors, created_at')
+      .eq('user_id', Astro.locals.user.id)
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('orders')
+      .select('id, razorpay_order_id, status, amount_paise, items, created_at')
+      .eq('user_id', Astro.locals.user.id)
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('inquiries')
+      .select('id, subject, design_code, status, created_at')
+      .eq('user_id', Astro.locals.user.id)
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('addresses')
+      .select('id, label, full_name, phone, line1, line2, city, state, pincode, is_default')
+      .eq('user_id', Astro.locals.user.id)
+      .order('is_default', { ascending: false })
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('wishlists')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', Astro.locals.user.id),
+    supabase
+      .from('loyalty_ledger')
+      .select('points')
+      .eq('user_id', Astro.locals.user.id),
+  ]);
+
+  designs = (designsRes.data as SavedDesignItem[]) ?? [];
+  orders = (ordersRes.data as OrderRow[]) ?? [];
+  inquiries = (inquiriesRes.data as InquiryRow[]) ?? [];
+  addresses = (addressesRes.data as AddressRecord[]) ?? [];
+  wishlistCount = wishlistRes.count ?? 0;
+  loyaltyPoints = ((loyaltyRes?.data as { points: number }[] | null) ?? []).reduce((sum, r) => sum + Number(r.points || 0), 0);
+} catch {
+  // Graceful fallback if optional migration pending
+}
+
+const totalSpentPaise = orders
+  .filter((o) =>
+    ['paid', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivered'].includes(o.status),
+  )
+  .reduce((sum, o) => sum + (Number(o.amount_paise) || 0), 0);
+
+const initial = (Astro.locals.user.email?.[0] ?? 'V').toUpperCase();
+
+function statusBadge(status: string): string {
+  if (status === 'paid' || status === 'processing') return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+  if (status === 'packed') return 'bg-indigo-50 text-indigo-800 border-indigo-200';
+  if (status === 'shipped' || status === 'out_for_delivery') return 'bg-sky-50 text-sky-800 border-sky-200';
+  if (status === 'delivered') return 'bg-neutral-900 text-white border-neutral-900';
+  if (status === 'cancelled' || status === 'returned' || status === 'refunded') {
+    return 'bg-red-50 text-[var(--color-primary)] border-red-200';
+  }
+  return 'bg-neutral-100 text-neutral-700 border-neutral-200';
+}
+---
+
+<BaseLayout title="Account — VECTR">
+  <div class="container-vectr py-10 md:py-14">
+    {/* Member Profile Hero */}
+    <section class="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 sm:p-8">
+      <div class="flex flex-col justify-between gap-6 md:flex-row md:items-center">
+        <div class="flex items-center gap-4">
+          <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[var(--color-ink-strong)] font-display text-2xl font-black text-white">
+            {initial}
+          </div>
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-widest text-[var(--color-primary)]">
+              VECTR Member Studio
+            </p>
+            <h1 class="font-display text-3xl font-black text-[var(--color-ink-strong)] sm:text-4xl">
+              My Account
+            </h1>
+            <p class="text-xs text-[var(--color-muted)]">{Astro.locals.user.email}</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <a href="/products/kix-trainer" class="btn-primary px-4 py-2 text-xs">
+            Launch 3D Studio
+          </a>
+          <a href="/wishlist" class="btn-outline px-4 py-2 text-xs">
+            Wishlist ({wishlistCount})
+          </a>
+          <a href="/inquire" class="btn-outline px-4 py-2 text-xs">
+            Send Inquiry
+          </a>
+          <form method="POST" action="/api/auth/signout">
+            <button type="submit" class="btn-outline px-4 py-2 text-xs">Sign Out</button>
+          </form>
+        </div>
+      </div>
+
+      {/* Loyalty & Referral Bar */}
+      <div class="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-xs">
+        <div>
+          <span class="font-bold uppercase tracking-wider text-[var(--color-primary)]">
+            VECTR Rewards: {loyaltyPoints} pts
+          </span>
+          <span class="ml-2 text-[var(--color-muted)]">(Earn 1 pt per ₹100 spent)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[var(--color-muted)]">Referral Code:</span>
+          <span class="rounded bg-[var(--color-surface)] px-2.5 py-1 font-mono font-bold text-[var(--color-ink-strong)]">
+            {referralCode}
+          </span>
+        </div>
+      </div>
+
+      {/* Member Stats */}
+      <div class="mt-6 grid gap-3 border-t border-[var(--color-border)] pt-6 sm:grid-cols-4">
+        <div class="rounded-xl bg-white p-4">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+            Saved 3D Builds
+          </p>
+          <p class="font-display mt-1 text-2xl font-black text-[var(--color-ink-strong)]">
+            {designs.length}
+          </p>
+        </div>
+        <div class="rounded-xl bg-white p-4">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+            Wishlist Drops
+          </p>
+          <a href="/wishlist" class="font-display mt-1 block text-2xl font-black text-[var(--color-ink-strong)] hover:text-[var(--color-primary)]">
+            {wishlistCount}
+          </a>
+        </div>
+        <div class="rounded-xl bg-white p-4">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+            Orders Placed
+          </p>
+          <p class="font-display mt-1 text-2xl font-black text-[var(--color-ink-strong)]">
+            {orders.length}
+          </p>
+        </div>
+        <div class="rounded-xl bg-white p-4">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+            Total Spent
+          </p>
+          <p class="font-display mt-1 text-2xl font-black text-[var(--color-ink-strong)]">
+            {formatINR(totalSpentPaise)}
+          </p>
+        </div>
+      </div>
+    </section>
+
+    {/* Saved Delivery Addresses */}
+    <section class="mt-12">
+      <h2 class="font-display mb-2 text-2xl font-black text-[var(--color-ink-strong)]">
+        Saved Addresses
+      </h2>
+      <AddressBookClient client:load initialAddresses={addresses} />
+    </section>
+
+    {/* Saved 3D Designs */}
+    <section class="mt-12">
+      <div class="mb-5 flex items-baseline justify-between">
+        <div>
+          <h2 class="font-display text-2xl font-black text-[var(--color-ink-strong)]">
+            Saved 3D Builds
+          </h2>
+          <p class="text-xs text-[var(--color-muted)]">
+            Re-open any colorway in 3D or share its Design Code link.
+          </p>
+        </div>
+        <a href="/explore" class="link-underline text-xs font-semibold text-[var(--color-ink-strong)]">
+          Customize More
+        </a>
+      </div>
+
+      <SavedDesignsClient client:load initialDesigns={designs} />
+    </section>
+
+    {/* Order History */}
+    <section class="mt-14">
+      <div class="mb-5 flex items-baseline justify-between">
+        <div>
+          <h2 class="font-display text-2xl font-black text-[var(--color-ink-strong)]">
+            Order History
+          </h2>
+          <p class="text-xs text-[var(--color-muted)]">
+            Track custom sneaker builds, cancel eligible orders, or download GST invoices.
+          </p>
+        </div>
+      </div>
+
+      {orders.length === 0 ? (
+        <div class="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-10 text-center">
+          <p class="text-sm text-[var(--color-muted)]">No orders placed yet.</p>
+          <a href="/explore" class="btn-dark mt-4 text-xs">Explore Sneakers</a>
+        </div>
+      ) : (
+        <div class="space-y-4">
+          {orders.map((o) => (
+            <a
+              href={`/orders/${o.id}`}
+              class="block rounded-xl border border-[var(--color-border)] bg-white p-5 transition hover:border-[var(--color-ink-strong)]"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] pb-3">
+                <div class="flex flex-wrap items-center gap-3">
+                  <span class="font-mono text-xs font-bold text-[var(--color-ink-strong)]">
+                    {o.razorpay_order_id}
+                  </span>
+                  <span class={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase ${statusBadge(o.status)}`}>
+                    {formatOrderStatusLabel(o.status)}
+                  </span>
+                </div>
+                <div class="text-right">
+                  <span class="text-base font-black text-[var(--color-ink-strong)]">
+                    {formatINR(o.amount_paise)}
+                  </span>
+                  <span class="ml-2 text-xs text-[var(--color-muted)]">
+                    {new Date(o.created_at).toLocaleDateString('en-IN', {
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric',
+                    })}
+                  </span>
+                </div>
+              </div>
+
+              <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap gap-2">
+                  {(o.items ?? []).map((item) => (
+                    <span class="inline-flex items-center gap-2 rounded-lg bg-[var(--color-surface)] px-3 py-1.5 text-xs">
+                      <span
+                        class="h-3 w-3 rounded-full border border-black/15"
+                        style={`background-color: ${item.colorHex}`}
+                      />
+                      <span class="font-semibold text-[var(--color-ink-strong)]">
+                        {item.productName} ({item.size}) × {item.quantity}
+                      </span>
+                      <span class="font-mono text-[11px] text-[var(--color-muted)]">
+                        {item.designCode}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+                <span class="text-xs font-semibold text-[var(--color-primary)]">
+                  Track Order &amp; Invoice →
+                </span>
+              </div>
+            </a>
+          ))}
+        </div>
+      )}
+    </section>
+
+    {/* Submitted Inquiries */}
+    {inquiries.length > 0 && (
+      <section class="mt-14">
+        <h2 class="font-display mb-4 text-2xl font-black text-[var(--color-ink-strong)]">
+          My Inquiries
+        </h2>
+        <div class="divide-y divide-[var(--color-border)] rounded-xl border border-[var(--color-border)] bg-white">
+          {inquiries.map((inq) => (
+            <div class="flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
+              <div>
+                <p class="font-semibold text-[var(--color-ink-strong)]">{inq.subject}</p>
+                {inq.design_code && (
+                  <p class="font-mono text-[11px] text-[var(--color-muted)]">{inq.design_code}</p>
+                )}
+              </div>
+              <span class="rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-0.5 font-semibold uppercase">
+                {inq.status}
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+    )}
+  </div>
+</BaseLayout>

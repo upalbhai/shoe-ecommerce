@@ -1,0 +1,8 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import AdminCustomersTab from '../../components/AdminCustomersTab';
+---
+
+<AdminLayout title="Customers — VECTR Admin" activeNav="customers">
+  <AdminCustomersTab client:load />
+</AdminLayout>

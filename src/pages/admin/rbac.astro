@@ -1,0 +1,8 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import AdminStaffAuditPanel from '../../components/AdminStaffAuditPanel';
+---
+
+<AdminLayout title="Team & RBAC — VECTR Admin" activeNav="rbac">
+  <AdminStaffAuditPanel client:load showMatrix={true} />
+</AdminLayout>

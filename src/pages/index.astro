@@ -1,0 +1,479 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import DropCountdown from '../components/DropCountdown';
+import HomeBannerSlider from '../components/HomeBannerSlider';
+import HomeRecentlyViewed from '../components/HomeRecentlyViewed';
+import HomeTabbedShowcase from '../components/HomeTabbedShowcase';
+import NewsletterForm from '../components/NewsletterForm';
+import ShoeViewer from '../components/ShoeViewer';
+import { getActiveHomeBanners } from '../lib/banners';
+import { getCategories, getProducts } from '../lib/catalog';
+import { getHomeExtras } from '../lib/homeData';
+
+const [{ products }, categories, { heroBanners, midBanners }, { nextDrop, reviews }] =
+  await Promise.all([getProducts(), getCategories(), getActiveHomeBanners(), getHomeExtras()]);
+
+const featured = products[0];
+const origin = Astro.url.origin;
+
+const marqueeItems = [
+  'FREE PAN-INDIA DISPATCH ABOVE ₹4,999',
+  '360° REAL-TIME 3D STUDIO',
+  '14-DAY EASY SIZE EXCHANGES',
+  'EARN LOYALTY CREDITS EVERY ORDER',
+  'VERIFIED RAZORPAY + GST INVOICING',
+  'UNIQUE DESIGN CODE PER COLORWAY',
+];
+---
+
+<BaseLayout title="VECTR — 3D Custom Sneaker Lab">
+  <script type="application/ld+json" set:html={JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "VECTR",
+    url: origin,
+    logo: `${origin}/images/logo.png`,
+  })} />
+
+  {/* 1. Dynamic Campaign Banner Carousel */}
+  <div class="container-vectr pt-6 md:pt-8">
+    <HomeBannerSlider client:load banners={heroBanners} />
+  </div>
+
+  {/* 2. Full-Bleed Brand Perks Ticker */}
+  <div class="vectr-marquee mt-8 border-y border-[var(--color-border)] bg-[var(--color-surface)] py-3 overflow-hidden">
+    <div class="vectr-marquee-track text-[11px] font-bold uppercase tracking-widest text-[var(--color-ink-strong)]">
+      {[...marqueeItems, ...marqueeItems].map((item) => (
+        <span class="inline-flex items-center gap-6 px-4 whitespace-nowrap">
+          <span>{item}</span>
+          <span class="h-1.5 w-1.5 rounded-full bg-[var(--color-primary)]" />
+        </span>
+      ))}
+    </div>
+  </div>
+
+  <div class="container-vectr pb-12">
+    {/* 3. Asymmetric Interactive 3D Lab Split */}
+    <section class="vectr-scroll-reveal mt-16 grid items-center gap-12 lg:grid-cols-12">
+      <div class="space-y-6 lg:col-span-5">
+        <p class="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--color-primary)]">
+          VECTR 3D Lab · Live Customizer
+        </p>
+
+        <h1 class="font-display text-5xl font-black leading-[0.88] text-[var(--color-ink-strong)] sm:text-6xl lg:text-7xl">
+          Designed in 3D.<br />Laced for the street.
+        </h1>
+
+        <p class="max-w-md text-base leading-relaxed text-[var(--color-ink)]">
+          Spin every silhouette in real-time 3D, lock a unique colorway Design Code onto your pair, and check out seamlessly with Razorpay.
+        </p>
+
+        <div class="flex flex-wrap gap-3 pt-1">
+          <a href={`/products/${featured.slug}`} class="btn-primary px-7 py-3.5 text-sm">
+            Customize {featured.name}
+          </a>
+          <a href="/compare" class="btn-outline px-7 py-3.5 text-sm">
+            Compare Models
+          </a>
+        </div>
+
+        <div class="grid grid-cols-3 gap-6 border-t border-[var(--color-border)] pt-6 text-xs">
+          <div>
+            <p class="font-display text-2xl font-black text-[var(--color-ink-strong)]">360°</p>
+            <p class="text-[var(--color-muted)]">Real-time 3D</p>
+          </div>
+          <div>
+            <p class="font-display text-2xl font-black text-[var(--color-ink-strong)]">VECTR10</p>
+            <p class="text-[var(--color-muted)]">10% Promo Active</p>
+          </div>
+          <div>
+            <p class="font-display text-2xl font-black text-[var(--color-ink-strong)]">UK 6–11</p>
+            <p class="text-[var(--color-muted)]">Live Size Stock</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-7">
+        <div class="rounded-3xl bg-[var(--color-surface)] p-3 sm:p-5">
+          <ShoeViewer
+            client:visible
+            modelUrl={featured.modelUrl}
+            presets={featured.presets}
+            productName={featured.name}
+            fallbackImage={featured.fallbackImage}
+          />
+        </div>
+      </div>
+    </section>
+
+    {/* 4. Editorial Typographic Silhouette Index (replaces boxy category cards) */}
+    <section class="vectr-scroll-reveal mt-24">
+      <div class="mb-6 flex items-baseline justify-between">
+        <p class="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--color-primary)]">
+          Shop by Silhouette
+        </p>
+        <a href="/explore" class="link-underline text-xs font-semibold uppercase tracking-wider text-[var(--color-ink-strong)]">
+          All Categories →
+        </a>
+      </div>
+
+      <div class="divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
+        {categories.slice(0, 6).map((cat, idx) => (
+          <a
+            href={`/explore?category=${encodeURIComponent(cat.name)}`}
+            class="group flex items-center justify-between gap-4 py-6 transition-all duration-300 hover:pl-3"
+          >
+            <div class="flex items-baseline gap-5">
+              <span class="font-mono text-xs font-bold text-[var(--color-muted)] transition-colors group-hover:text-[var(--color-primary)]">
+                0{idx + 1}
+              </span>
+              <div>
+                <h2 class="font-display text-3xl font-black tracking-tight text-[var(--color-ink-strong)] transition-colors group-hover:text-[var(--color-primary)] sm:text-4xl">
+                  {cat.name}
+                </h2>
+                <p class="mt-0.5 text-xs text-[var(--color-muted)]">
+                  {cat.description || `Explore ${cat.name} silhouettes`}
+                </p>
+              </div>
+            </div>
+            <span class="font-mono text-xs font-bold uppercase tracking-widest text-[var(--color-ink-strong)] transition-transform duration-300 group-hover:translate-x-1.5 group-hover:text-[var(--color-primary)]">
+              Explore →
+            </span>
+          </a>
+        ))}
+      </div>
+    </section>
+  </div>
+
+  {/* 5. Full-Bleed Obsidian Drop Countdown Band */}
+  <section class="vectr-scroll-reveal mt-16 bg-[#111111] py-14 text-white">
+    <div class="container-vectr grid items-center gap-10 lg:grid-cols-12">
+      <div class="space-y-3 lg:col-span-5">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded bg-[var(--color-primary)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-white">
+            Next Drop
+          </span>
+          {nextDrop.vipEarlyAccess && (
+            <span class="rounded border border-white/25 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-neutral-200">
+              VIP Early Access
+            </span>
+          )}
+        </div>
+        <h2 class="font-display text-4xl font-black leading-none sm:text-5xl">
+          {nextDrop.title}
+        </h2>
+        {nextDrop.subtitle && (
+          <p class="max-w-md text-xs leading-relaxed text-neutral-300 sm:text-sm">
+            {nextDrop.subtitle}
+          </p>
+        )}
+      </div>
+
+      <div class="flex flex-col items-start gap-6 sm:flex-row sm:items-center sm:justify-between lg:col-span-7">
+        <div class="space-y-2">
+          <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-400">
+            Launching In
+          </p>
+          <DropCountdown client:load launchAt={nextDrop.launchAt} />
+        </div>
+
+        <div class="flex flex-wrap gap-3">
+          <a href={`/products/${nextDrop.productSlug}`} class="btn-primary px-6 py-3 text-xs">
+            Preview Silhouette
+          </a>
+          <a
+            href="/drops"
+            class="inline-flex items-center justify-center rounded-full border border-white/25 px-6 py-3 text-xs font-semibold text-white transition hover:border-white"
+          >
+            Release Calendar →
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="container-vectr pb-12">
+    {/* 6. Filterable Curated Sneaker Drops Showcase */}
+    <HomeTabbedShowcase client:load products={products} />
+
+    {/* 7. Sticky Split Footwear Engineering (replaces 4 identical boxes) */}
+    <section class="vectr-scroll-reveal mt-24 grid gap-10 border-t border-[var(--color-border)] pt-16 lg:grid-cols-12">
+      <div class="space-y-4 lg:sticky lg:top-24 lg:col-span-5 lg:self-start">
+        <p class="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--color-primary)]">
+          Footwear Engineering
+        </p>
+        <h2 class="font-display text-4xl font-black leading-[0.95] text-[var(--color-ink-strong)] sm:text-5xl">
+          Built from outsole to lace tip.
+        </h2>
+        <p class="max-w-sm text-sm leading-relaxed text-[var(--color-muted)]">
+          Every pair is engineered for Indian streets — breathable knit uppers, high-rebound EVA midsoles, and custom 3D-locked colorways.
+        </p>
+        <div class="pt-2">
+          <a href="/faq" class="link-underline text-xs font-semibold uppercase tracking-wider text-[var(--color-ink-strong)]">
+            Materials &amp; Care FAQ →
+          </a>
+        </div>
+      </div>
+
+      <div class="divide-y divide-[var(--color-border)] border-y border-[var(--color-border)] lg:col-span-7">
+        {[
+          {
+            num: '01 · UPPER',
+            title: 'Breathable Knit & Suede',
+            desc: 'Multi-zone engineered mesh paired with structured heel overlays designed for humid Indian streets.',
+          },
+          {
+            num: '02 · MIDSOLE',
+            title: 'High-Rebound EVA Core',
+            desc: 'Dual-density cushioning sculpted around an ~310g balanced chassis with zero break-in stiffness.',
+          },
+          {
+            num: '03 · STUDIO',
+            title: 'Deterministic Color Code',
+            desc: 'Every custom hex shade encodes into a shareable ID printed directly onto your studio build tag & invoice.',
+          },
+          {
+            num: '04 · PROMISE',
+            title: '14-Day Easy Exchanges',
+            desc: 'Complimentary size swaps across UK 6–11 and instant Razorpay refunds after doorstep QC pickup.',
+          },
+        ].map((item) => (
+          <div class="grid gap-3 py-6 sm:grid-cols-12 sm:items-baseline">
+            <span class="font-mono text-xs font-bold text-[var(--color-primary)] sm:col-span-3">
+              {item.num}
+            </span>
+            <div class="sm:col-span-9">
+              <h3 class="font-display text-xl font-black text-[var(--color-ink-strong)]">
+                {item.title}
+              </h3>
+              <p class="mt-1.5 text-xs leading-relaxed text-[var(--color-muted)]">
+                {item.desc}
+              </p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    {/* 8. Dynamic Mid-Page Campaign Banners */}
+    {midBanners.length > 0 && (
+      <div class="vectr-scroll-reveal mt-20 space-y-6">
+        {midBanners.map((midPromo) => (
+          <section
+            class={`overflow-hidden rounded-3xl border px-8 py-10 md:px-12 md:py-12 ${
+              midPromo.theme === 'crimson'
+                ? 'border-[#8B1D1D]/40 bg-gradient-to-r from-[#8B1D1D] to-[#4a0e0e] text-white'
+                : midPromo.theme === 'light'
+                  ? 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-ink-strong)]'
+                  : 'border-neutral-800 bg-[var(--color-ink-strong)] text-white'
+            }`}
+          >
+            <div class="grid items-center gap-8 lg:grid-cols-12">
+              <div class={`space-y-3 ${midPromo.imageUrl ? 'lg:col-span-7' : 'lg:col-span-8'}`}>
+                {midPromo.eyebrow && (
+                  <p
+                    class={`text-[11px] font-bold uppercase tracking-widest ${
+                      midPromo.theme === 'light' ? 'text-[var(--color-primary)]' : 'text-[#ffd4d4]'
+                    }`}
+                  >
+                    {midPromo.eyebrow}
+                  </p>
+                )}
+                <h2 class="font-display text-3xl font-black leading-tight sm:text-4xl">
+                  {midPromo.title}
+                </h2>
+                {midPromo.subtitle && (
+                  <p
+                    class={`max-w-2xl text-sm ${
+                      midPromo.theme === 'light' ? 'text-[var(--color-ink)]' : 'text-neutral-200'
+                    }`}
+                  >
+                    {midPromo.subtitle}
+                  </p>
+                )}
+                <div class="flex flex-wrap gap-3 pt-2">
+                  <a
+                    href={midPromo.ctaHref}
+                    class={
+                      midPromo.theme === 'crimson'
+                        ? 'inline-flex items-center justify-center rounded-full bg-white px-6 py-3 text-xs font-bold uppercase tracking-wider text-[var(--color-ink-strong)] hover:bg-neutral-100'
+                        : 'btn-primary px-6 py-3 text-xs'
+                    }
+                  >
+                    {midPromo.ctaLabel}
+                  </a>
+                  {midPromo.secondaryCtaLabel && midPromo.secondaryCtaHref && (
+                    <a
+                      href={midPromo.secondaryCtaHref}
+                      class={`inline-flex items-center justify-center rounded-full border px-6 py-3 text-xs font-semibold ${
+                        midPromo.theme === 'light'
+                          ? 'border-[var(--color-border)] bg-white text-[var(--color-ink-strong)] hover:border-[var(--color-ink-strong)]'
+                          : 'border-white/30 text-white hover:border-white'
+                      }`}
+                    >
+                      {midPromo.secondaryCtaLabel}
+                    </a>
+                  )}
+                </div>
+              </div>
+              {midPromo.imageUrl && (
+                <div class="lg:col-span-5">
+                  <div class="mx-auto aspect-[16/10] max-w-sm overflow-hidden rounded-2xl border border-white/15 bg-black/15 shadow-xl">
+                    <img
+                      src={midPromo.imageUrl}
+                      alt={midPromo.title}
+                      loading="lazy"
+                      class="h-full w-full object-cover transition-transform duration-500 hover:scale-105"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        ))}
+      </div>
+    )}
+
+    {/* 9. Editorial Community Proof (Asymmetric rating + stacked quote rows) */}
+    <section class="vectr-scroll-reveal mt-24 grid gap-10 border-t border-[var(--color-border)] pt-16 lg:grid-cols-12">
+      <div class="space-y-4 lg:col-span-4">
+        <p class="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--color-primary)]">
+          Community Proof
+        </p>
+        <div class="font-display text-6xl font-black leading-none text-[var(--color-ink-strong)]">
+          4.9<span class="text-[var(--color-primary)]">★</span>
+        </div>
+        <h2 class="font-display text-2xl font-black text-[var(--color-ink-strong)]">
+          Worn on the street
+        </h2>
+        <p class="text-xs leading-relaxed text-[var(--color-muted)]">
+          Verified feedback from sneakerheads across Mumbai, Bengaluru, and New Delhi.
+        </p>
+        <a href="/explore" class="link-underline inline-block text-xs font-semibold uppercase tracking-wider text-[var(--color-ink-strong)]">
+          Explore Reviewed Pairs →
+        </a>
+      </div>
+
+      <div class="divide-y divide-[var(--color-border)] border-y border-[var(--color-border)] lg:col-span-8">
+        {reviews.map((rev) => (
+          <article class="py-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-3">
+                <span class="text-xs tracking-wider text-amber-500" aria-label={`${rev.rating} out of 5 stars`}>
+                  {'★'.repeat(rev.rating)}
+                  {'☆'.repeat(Math.max(0, 5 - rev.rating))}
+                </span>
+                <span class="text-xs font-bold text-[var(--color-ink-strong)]">{rev.authorName}</span>
+                {rev.verifiedPurchase && (
+                  <span class="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700">
+                    Verified Pair
+                  </span>
+                )}
+              </div>
+              <a
+                href={`/products/${rev.productSlug}`}
+                class="font-mono text-[11px] font-bold uppercase text-[var(--color-primary)] hover:underline"
+              >
+                View Pair →
+              </a>
+            </div>
+            {rev.title && (
+              <h3 class="font-display mt-2.5 text-xl font-black text-[var(--color-ink-strong)]">
+                “{rev.title}”
+              </h3>
+            )}
+            <p class="mt-1.5 text-xs leading-relaxed text-[var(--color-ink)]">
+              {rev.body}
+            </p>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    {/* 10. Personalized Recently Viewed Shelf */}
+    <HomeRecentlyViewed client:visible />
+
+    {/* 11. High-Contrast 3-Step Studio Banner + VIP Drop Alerts */}
+    <section class="vectr-scroll-reveal mt-20 rounded-3xl bg-[var(--color-ink-strong)] px-8 py-12 text-white md:px-14 md:py-16">
+      <div class="grid items-center gap-10 lg:grid-cols-12">
+        <div class="space-y-4 lg:col-span-6">
+          <p class="text-xs font-bold uppercase tracking-widest text-[#e58989]">
+            One Code. Exact Colorway.
+          </p>
+          <h2 class="font-display text-4xl font-black leading-none md:text-5xl">
+            Share your custom build in one link.
+          </h2>
+          <p class="text-sm text-neutral-300">
+            Every tint generates a deterministic Design Code like <span class="font-mono text-white">VECTR-TR01-8B1D1D</span> attached directly to your bag, saved account builds, and Razorpay receipt.
+          </p>
+          <div class="flex flex-wrap gap-3 pt-2">
+            <a href="/products/kix-trainer" class="btn-primary">
+              Launch 3D Studio
+            </a>
+            <a href="/inquire" class="inline-flex items-center justify-center rounded-full border border-white/25 px-6 py-3 text-xs font-semibold text-white hover:border-white">
+              Bulk / Team Inquiry
+            </a>
+          </div>
+
+          <div class="border-t border-white/15 pt-5">
+            <p class="mb-2 text-[11px] font-bold uppercase tracking-widest text-neutral-300">
+              Join VIP Drop List for Early Access &amp; Secret Codes
+            </p>
+            <NewsletterForm client:visible dark source="home_vip_drop" />
+          </div>
+        </div>
+
+        <div class="divide-y divide-white/10 border-y border-white/10 lg:col-span-6">
+          <div class="flex items-baseline gap-4 py-4">
+            <span class="font-mono text-xs font-bold text-[#e58989]">01</span>
+            <div>
+              <p class="font-display text-lg font-bold">Spin &amp; Tint</p>
+              <p class="text-xs text-neutral-400">Preview every angle in real-time 3D.</p>
+            </div>
+          </div>
+          <div class="flex items-baseline gap-4 py-4">
+            <span class="font-mono text-xs font-bold text-[#e58989]">02</span>
+            <div>
+              <p class="font-display text-lg font-bold">Lock Code</p>
+              <p class="text-xs text-neutral-400">Copy or save your exact colorway URL.</p>
+            </div>
+          </div>
+          <div class="flex items-baseline gap-4 py-4">
+            <span class="font-mono text-xs font-bold text-[#e58989]">03</span>
+            <div>
+              <p class="font-display text-lg font-bold">Fast Checkout</p>
+              <p class="text-xs text-neutral-400">Verified Razorpay payment &amp; receipt.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script is:inline>
+    (function () {
+      function initReveal() {
+        const els = document.querySelectorAll('.vectr-scroll-reveal');
+        if (!els.length) return;
+        if (!('IntersectionObserver' in window)) {
+          els.forEach((el) => el.classList.add('is-visible'));
+          return;
+        }
+        const io = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                entry.target.classList.add('is-visible');
+                io.unobserve(entry.target);
+              }
+            });
+          },
+          { threshold: 0.08, rootMargin: '0px 0px -30px 0px' },
+        );
+        els.forEach((el) => io.observe(el));
+      }
+      initReveal();
+      document.addEventListener('astro:page-load', initReveal);
+    })();
+  </script>
+</BaseLayout>

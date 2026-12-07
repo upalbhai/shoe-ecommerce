@@ -1,0 +1,8 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import AdminBlogsTab from '../../components/AdminBlogsTab';
+---
+
+<AdminLayout title="Journal & Blogs — VECTR Admin" activeNav="blogs">
+  <AdminBlogsTab client:load />
+</AdminLayout>

@@ -1,0 +1,22 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CompareClient from '../components/CompareClient';
+import { getProducts } from '../lib/catalog';
+
+const { products } = await getProducts();
+---
+
+<BaseLayout title="Compare Sneakers — VECTR">
+  <div class="container-vectr py-10 md:py-14">
+    <div class="mb-8 space-y-2 border-b border-[var(--color-border)] pb-5">
+      <p class="text-xs font-bold uppercase tracking-widest text-[var(--color-primary)]">
+        Side-by-Side Specs
+      </p>
+      <h1 class="font-display text-4xl font-black text-[var(--color-ink-strong)] md:text-5xl">
+        Compare Sneakers
+      </h1>
+    </div>
+
+    <CompareClient client:load initialProducts={products} />
+  </div>
+</BaseLayout>
