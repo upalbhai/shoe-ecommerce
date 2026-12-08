@@ -14,7 +14,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const rl = checkRateLimit(request, { keyPrefix: 'admin-secrets', limit: 30, windowMs: 60_000 });
   if (!rl.ok) return rateLimitResponse(rl);
 
-  const guard = await requireAdmin(locals.user);
+  const guard = await requireAdmin(locals.user, 'settings');
   if (!guard.ok) {
     return new Response(JSON.stringify({ error: guard.error }), {
       status: guard.status,

@@ -7,7 +7,7 @@ export const GET: APIRoute = async ({ request, url, locals }) => {
   const rl = checkRateLimit(request, { keyPrefix: 'admin-customers', limit: 60, windowMs: 60_000 });
   if (!rl.ok) return rateLimitResponse(rl);
 
-  const guard = await requireAdmin(locals.user);
+  const guard = await requireAdmin(locals.user, 'customers');
   if (!guard.ok) return new Response(JSON.stringify({ error: guard.error }), { status: guard.status });
 
   const q = url.searchParams.get('q')?.trim().toLowerCase() ?? '';

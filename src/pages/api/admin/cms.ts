@@ -7,7 +7,7 @@ export const GET: APIRoute = async ({ request, locals }) => {
   const rl = checkRateLimit(request, { keyPrefix: 'admin-cms', limit: 60, windowMs: 60_000 });
   if (!rl.ok) return rateLimitResponse(rl);
 
-  const guard = await requireAdmin(locals.user);
+  const guard = await requireAdmin(locals.user, 'cms');
   if (!guard.ok) return new Response(JSON.stringify({ error: guard.error }), { status: guard.status });
 
   const admin = getAdminSupabase();
@@ -32,7 +32,7 @@ export const PATCH: APIRoute = async ({ request, locals }) => {
   const rl = checkRateLimit(request, { keyPrefix: 'admin-cms', limit: 30, windowMs: 60_000 });
   if (!rl.ok) return rateLimitResponse(rl);
 
-  const guard = await requireAdmin(locals.user);
+  const guard = await requireAdmin(locals.user, 'cms');
   if (!guard.ok) return new Response(JSON.stringify({ error: guard.error }), { status: guard.status });
 
   try {

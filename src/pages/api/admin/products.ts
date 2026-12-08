@@ -15,7 +15,7 @@ export const GET: APIRoute = async ({ request, url, locals }) => {
   const rl = checkRateLimit(request, { keyPrefix: 'admin-products', limit: 60, windowMs: 60_000 });
   if (!rl.ok) return rateLimitResponse(rl);
 
-  const guard = await requireAdmin(locals.user);
+  const guard = await requireAdmin(locals.user, 'products');
   if (!guard.ok) {
     return new Response(JSON.stringify({ error: guard.error }), { status: guard.status });
   }
@@ -66,7 +66,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const rl = checkRateLimit(request, { keyPrefix: 'admin-products', limit: 60, windowMs: 60_000 });
   if (!rl.ok) return rateLimitResponse(rl);
 
-  const guard = await requireAdmin(locals.user);
+  const guard = await requireAdmin(locals.user, 'products');
   if (!guard.ok) {
     return new Response(JSON.stringify({ error: guard.error }), {
       status: guard.status,
@@ -235,7 +235,7 @@ export const PATCH: APIRoute = async ({ request, locals }) => {
   const rl = checkRateLimit(request, { keyPrefix: 'admin-products', limit: 60, windowMs: 60_000 });
   if (!rl.ok) return rateLimitResponse(rl);
 
-  const guard = await requireAdmin(locals.user);
+  const guard = await requireAdmin(locals.user, 'products');
   if (!guard.ok) {
     return new Response(JSON.stringify({ error: guard.error }), {
       status: guard.status,
@@ -333,7 +333,7 @@ export const DELETE: APIRoute = async ({ request, locals }) => {
   const rl = checkRateLimit(request, { keyPrefix: 'admin-products', limit: 30, windowMs: 60_000 });
   if (!rl.ok) return rateLimitResponse(rl);
 
-  const guard = await requireAdmin(locals.user);
+  const guard = await requireAdmin(locals.user, 'products');
   if (!guard.ok) {
     return new Response(JSON.stringify({ error: guard.error }), { status: guard.status });
   }

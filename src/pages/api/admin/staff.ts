@@ -49,6 +49,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const body = await request.json();
     const email = String(body?.email ?? '').trim().toLowerCase();
     const role = String(body?.role ?? 'store_admin').trim();
+    const password = typeof body?.password === 'string' ? body.password : '';
 
     if (!email || !email.includes('@') || !VALID_ROLES.has(role)) {
       return new Response(JSON.stringify({ error: 'Valid staff email and role required.' }), {
@@ -57,6 +58,39 @@ export const POST: APIRoute = async ({ request, locals }) => {
     }
 
     const admin = getAdminSupabase();
+
+    // Check if staff row already exists
+    const { data: existingStaff } = await admin
+      .from('admin_users')
+      .select('id')
+      .eq('email', email)
+      .maybeSingle();
+
+    if (!existingStaff && (!password || password.length < 6)) {
+      return new Response(
+        JSON.stringify({ error: 'Password (minimum 6 characters) is required for new staff accounts.' }),
+        { status: 400 },
+      );
+    }
+
+    if (password) {
+      if (password.length < 6) {
+        return new Response(
+          JSON.stringify({ error: 'Password must be at least 6 characters.' }),
+          { status: 400 },
+        );
+      }
+      const { error: authErr } = await admin.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { role },
+      });
+      if (authErr && !authErr.message.toLowerCase().includes('already')) {
+        return new Response(JSON.stringify({ error: authErr.message }), { status: 400 });
+      }
+    }
+
     const { data, error } = await admin
       .from('admin_users')
       .upsert({ email, role, active: true }, { onConflict: 'email' })
